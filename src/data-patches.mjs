@@ -22,7 +22,8 @@ export const CATEGORIES = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'SSD', 'PSU', 'CA
 // 基础规格字段（目录已有）+ 扩展字段（HARDWARE_DETAIL_FIELDS）
 const BASE_SPEC_FIELDS = ['socket', 'chipset', 'memoryType', 'formFactor', 'ratedWatts', 'maxPowerWatts', 'basePowerWatts', 'boardPowerWatts', 'lengthMm', 'heightMm', 'thicknessMm',
   'capacityGB', 'speedMTs', 'modules', 'm2Slots', 'memorySlots', 'maxMemoryGB', 'pcieGen', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'radiatorSizeMm', 'sockets',
-  'pcie8Count', 'pin16Count', 'native16Pin', 'atxVersion', 'efficiency', 'interface', 'nand', 'fanHeaders', 'vendorCoolingWatts', 'coolingEvidence', 'packaging', 'stockCoolerIncluded', 'supportedBoardFormats'];
+  'pcie8Count', 'pin16Count', 'native16Pin', 'atxVersion', 'efficiency', 'interface', 'nand', 'fanHeaders', 'vendorCoolingWatts', 'coolingEvidence', 'packaging', 'stockCoolerIncluded', 'supportedBoardFormats',
+  'rail12vAmps', 'maxBoardFormFactor', 'recommendedPsuWatts', 'tbw', 'modular', 'thermalTests', 'includedFans', 'frontIntake', 'maxPsuLengthMm', 'maxGpuHeightMm'];
 export const PATCHABLE_FIELDS = new Set([...BASE_SPEC_FIELDS, ...HARDWARE_DETAIL_FIELDS]);
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -65,7 +66,7 @@ export function overlayView(overlay) {
       if (r.op === 'UPDATE') updates.set(r.component_id, { ...(updates.get(r.component_id) ?? {}), [field]: r.new_value });
       if (r.op === 'ADD') {
         const id = r.component_id;
-        const item = added.get(id) ?? { id, category: r.category, name: r.manufacturer_model, mpn: r.manufacturer_sku ?? null, dataSource: 'patch', market: 'cn', specs: {}, patchId: p.id };
+        const item = added.get(id) ?? { id, category: r.category, name: r.manufacturer_model, mpn: r.manufacturer_sku ?? null, dataSource: 'patch', market: 'unverified', listingVerified: false, specs: {}, patchId: p.id }; // 补丁新增条目没有本地商品与报价核实：不算国内目录，不进入自动推荐
         item.specs[field] = r.new_value; added.set(id, item);
       }
     }

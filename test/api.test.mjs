@@ -530,7 +530,10 @@ test('目录按市场筛选，自动方案与推荐只使用国内条目', async
   const { data: domestic } = await request('/catalog?market=cn');
   const { data: global } = await request('/catalog?market=global');
   const { data: all } = await request('/catalog');
-  assert.equal(domestic.total + global.total, all.total);
+  // 2.2.3：数据补丁新增、尚未核实本地商品的条目单列为 unverified（不算国内目录）；三类合计等于全部
+  const { data: unverified } = await request('/catalog?market=unverified');
+  assert.ok(unverified.items.every(item => item.market === 'unverified' && item.dataSource === 'patch'));
+  assert.equal(domestic.total + global.total + unverified.total, all.total);
   assert.ok(domestic.items.every(item => item.market === 'cn'));
   assert.ok(domestic.items.some(item => item.id === 'amd-ryzen-7-9700x'));
   assert.equal(domestic.items.find(item => item.id === 'buildcores-merge').zolId, 'zol-merge');

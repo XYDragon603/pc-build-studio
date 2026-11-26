@@ -192,7 +192,10 @@ export function storageLink(cpu = {}, board = {}, ssd = {}, { cpuName = '' } = {
     (!ssd.m2Length || !sl.supported_lengths.length || sl.supported_lengths.includes(ssd.m2Length)));
   if (!usable.length) return { status: 'FAIL', detail: `主板已知 M.2 插槽都不支持该 SSD（${protocol}${ssd.m2Length ? `、${ssd.m2Length}` : ''}${slots.some(sl => sl.disabledByCpu) ? '；部分插槽在此 CPU 下不可用' : ''}）。` };
   if (protocol === 'SATA') return { status: 'CONDITIONAL', detail: `M.2 SATA SSD 可用 ${usable.map(u => u.slot_id).join(' / ')}；${usable.some(u => u.disabled_ports.length) ? `占用后禁用 ${usable.flatMap(u => u.disabled_ports).join('、')}` : '需核对是否与 SATA 口共享'}。` };
-  const controllerFor = sl => (String(sl.source ?? '').toUpperCase() === 'CPU' ? cpu.storagePcieLink : sl.pcie_generation ? { gen: sl.pcie_generation, lanes: sl.electrical_lanes } : null);
+  // 插槽来源（CPU / 芯片组）未公布：取插槽规格与 CPU 存储链路中较低者（保守），结果为条件项
+  const srcOf = sl => String(sl.source ?? '').toUpperCase();
+  const slotLink = sl => (sl.pcie_generation ? { gen: sl.pcie_generation, lanes: sl.electrical_lanes } : null);
+  const controllerFor = sl => (srcOf(sl) === 'CPU' ? cpu.storagePcieLink : !srcOf(sl) && cpu.storagePcieLink && slotLink(sl) ? { gen: Math.min(cpu.storagePcieLink.gen, sl.pcie_generation), lanes: Math.min(cpu.storagePcieLink.lanes, sl.electrical_lanes) } : slotLink(sl));
   const rate = sl => { const c = controllerFor(sl); return c && end && sl.pcie_generation ? Math.min(end.gen, sl.pcie_generation, c.gen) * Math.min(end.lanes, sl.electrical_lanes, c.lanes) : -1; };
   const best = usable.reduce((a, b) => (rate(b) > rate(a) || (rate(b) === rate(a) && b.source === 'CPU' && a.source !== 'CPU') ? b : a));
   const controller = controllerFor(best);
@@ -203,9 +206,10 @@ export function storageLink(cpu = {}, board = {}, ssd = {}, { cpuName = '' } = {
   const lanes = Math.min(end.lanes, best.electrical_lanes, controller.lanes);
   const constrained = gen < end.gen || lanes < end.lanes;
   const shared = [...best.shared_lanes, ...(board.laneSharing ?? [])];
-  const pch = String(best.source ?? '').toUpperCase() !== 'CPU';
-  return { status: constrained || shared.length || pch ? 'CONDITIONAL' : 'PASS', gen, lanes, slot: best.slot_id,
-    detail: `预计协商链路 PCIe ${gen}.0 ×${lanes}（${best.slot_id}${best.source ? `，${best.source} 直连` : ''}；理论值，非装机实测）；SSD 支持 ${end.gen}.0 ×${end.lanes}。${constrained ? '链路低于 SSD 规格，顺序读写上限降低。' : ''}${pch ? '芯片组插槽与其他芯片组设备共享上行带宽。' : ''}${shared.length ? `通道共享：${shared.join('；')}` : ''}` };
+  const pch = ['PCH', 'CHIPSET'].includes(srcOf(best));
+  const unknownSource = !srcOf(best);
+  return { status: constrained || shared.length || pch || unknownSource ? 'CONDITIONAL' : 'PASS', gen, lanes, slot: best.slot_id,
+    detail: `预计协商链路 PCIe ${gen}.0 ×${lanes}（${best.slot_id}${best.source ? `，${best.source} 直连` : ''}；理论值，非装机实测）；SSD 支持 ${end.gen}.0 ×${end.lanes}。${constrained ? '链路低于 SSD 规格，顺序读写上限降低。' : ''}${pch ? '芯片组插槽与其他芯片组设备共享上行带宽。' : ''}${unknownSource ? '主板未公布该插槽来自 CPU 还是芯片组，按插槽与 CPU 存储链路中较低者估算。' : ''}${shared.length ? `通道共享：${shared.join('；')}` : ''}` };
 }
 
 export function pcieLink(cpu = {}, board = {}, device = {}, { storage = false, cpuName = '' } = {}) {

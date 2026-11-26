@@ -287,7 +287,7 @@ test('15 数据补丁导入、冲突检测及回滚', t => {
   assert.throws(() => applyPatch(patch, { catalogItems: items, overlayPath }), /已应用/);
   // 覆盖层进入运行时目录（空目录 + 覆盖层；合成数据不写入正式目录）
   const cat = createCatalog(dir, {}, { patchOverlay: overlayPath });
-  assert.ok(cat.all().some(i => i.dataSource === 'patch' && i.name === '新散热器 Z'));
+  assert.ok(cat.all().some(i => i.dataSource === 'patch' && i.name === '新散热器 Z' && i.market === 'unverified'), '补丁新增条目不算国内目录');
   // 回滚
   const rb = rollbackPatch('p1', { overlayPath });
   assert.equal(rb.records, 3); assert.equal(loadOverlay(overlayPath).patches.length, 0);

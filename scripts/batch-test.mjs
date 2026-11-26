@@ -146,7 +146,7 @@ for (const [i, [yuan, scenario, label]] of CASES.entries()) await run('strict', 
 for (const i of [4, 6, 11]) {
   const [yuan, scenario, label] = CASES[i];
   const b = baseByCase[i].balanced.find(p => p.id === 'balanced');
-  for (const slot of ['GPU', 'MOTHERBOARD']) {
+  for (const slot of ['GPU', 'MOTHERBOARD', 'CPU']) {
     const item = pick(b, slot);
     if (!item) continue;
     await run(`locked-${slot.toLowerCase()}`, `${label} ¥${yuan * 1.3} 锁定 ${item.name.slice(0, 30)}`,

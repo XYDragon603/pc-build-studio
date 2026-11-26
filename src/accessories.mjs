@@ -9,6 +9,7 @@
 //   完整可安装总价  completeCents = core + required；estimatedRangeCents 为 [下限, 上限]
 // 价格来源：机箱记录的另购费用 > 用户填写的单价 > 工程估算区间（标为估算，不是报价）。
 
+import { ACCESSORY_CANDIDATES } from './accessory-candidates.mjs';
 export const FAN_UNIT_ESTIMATE_CENTS = [1500, 3000]; // 普通 120mm 机箱风扇，工程估算区间（非报价）
 export const FAN_HUB_ESTIMATE_CENTS = [2000, 4000]; // PWM 风扇集线器，工程估算区间（非报价）
 export const FAN_SPEC = '120mm 4pin PWM 机箱风扇（具体型号未指定，目录无风扇商品）';
@@ -56,7 +57,7 @@ export function accessoryCost({ cpuW, gpuW, pc = {}, psu = {}, board = {}, coole
     const total = priceSource === 'case-record' ? pc.requiredFanCostCents : unit * additional;
     // 安装位置：先补进风（前置 / 侧 / 底），再补排风（后置 / 顶）；预装风扇假定装在排风位以外的位置时不影响数量
     const positions = [...Array(Math.max(0, need.intake - Math.max(0, included - need.exhaust))).fill('进风（前置优先）'), ...Array(Math.max(0, need.exhaust - Math.min(included, need.exhaust))).fill('排风（后置）')].slice(0, additional);
-    required.push({ id: 'case-fans', name: '机箱额外风扇（120mm）', spec: FAN_SPEC, sizeMm: 120, positions, modelStatus: 'unspecified', quantity: additional, unitPriceCents: unit, priceCents: total, estimatedRangeCents: range, priceSource,
+    required.push({ id: 'case-fans', name: '机箱额外风扇（120mm）', spec: FAN_SPEC, sizeMm: 120, positions, modelStatus: 'unspecified', candidateModels: ACCESSORY_CANDIDATES.fan120, quantity: additional, unitPriceCents: unit, priceCents: total, estimatedRangeCents: range, priceSource,
       basis: `整机约 ${need.total}W：需 ${need.intake} 进风 + ${need.exhaust} 排风，${includedKnown == null ? '预装数量未公布，按 0 个保守计价' : `预装 ${included} 个`}，另购 ${additional} 个` });
   }
   if (includedKnown == null && fansNeeded > 0 && !(pc.requiredFanCostCents > 0)) status = 'estimated';
@@ -76,7 +77,7 @@ export function accessoryCost({ cpuW, gpuW, pc = {}, psu = {}, board = {}, coole
     const c = pricing.hubCents;
     required.push({ id: 'fan-hub', name: '风扇集线器 / 分线器', quantity: 1, unitPriceCents: known ? c ?? FAN_HUB_ESTIMATE_CENTS[1] : 0,
       priceCents: known ? c ?? FAN_HUB_ESTIMATE_CENTS[1] : 0, estimatedRangeCents: known ? (c != null ? [c, c] : FAN_HUB_ESTIMATE_CENTS) : [0, FAN_HUB_ESTIMATE_CENTS[1]],
-      priceSource: known ? (c != null ? 'user' : 'estimate') : 'contingency', headersNeeded, boardFanHeaders: headers,
+      priceSource: known ? (c != null ? 'user' : 'estimate') : 'contingency', headersNeeded, boardFanHeaders: headers, candidateModels: [...ACCESSORY_CANDIDATES.fanHub, ...ACCESSORY_CANDIDATES.fanSplitter],
       basis: known ? `需要 ${headersNeeded} 个风扇接口，主板 ${headers} 个` : `需要约 ${headersNeeded} 个风扇接口，主板风扇接口数量未录入；若不足需另购集线器（只计入区间上限，不计入估算总价）` });
     if (!known) status = status === 'unknown' ? status : 'estimated';
     else if (c == null) status = status === 'unknown' ? status : 'estimated';

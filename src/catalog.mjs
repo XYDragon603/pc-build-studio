@@ -568,7 +568,7 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
       const status = productStatus(item);
       return {
         ...performance.attach(item),
-        market: item.dataSource === 'zol' || item.zolId || verifiedIds.has(item.id) ? 'cn' : 'global',
+        market: item.dataSource === 'patch' ? 'unverified' : item.dataSource === 'zol' || item.zolId || verifiedIds.has(item.id) ? 'cn' : 'global',
         // 商品状态（new / used / refurbished / modified / engineering_sample / unknown），默认推荐只用 new
         productStatus: status.status, productStatusReason: status.reason,
       };
@@ -600,7 +600,7 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
       const sort = params.get('sort') ?? '';
       if (sort && !['price', '-price', 'perf', 'value'].includes(sort)) throw invalid('sort 只能是 price、-price、perf 或 value');
       const market = params.get('market') ?? 'all';
-      if (!['cn', 'global', 'all'].includes(market)) throw invalid('market 只能是 cn、global 或 all');
+      if (!['cn', 'global', 'unverified', 'all'].includes(market)) throw invalid('market 只能是 cn、global、unverified 或 all');
       const fit = parseCatalogFit(params.get('fit'), category);
       const showConflicts = params.get('showConflicts') === '1';
       let matches = searchIndex.filter(({ item }) =>
@@ -642,7 +642,7 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
       const category = (params.get('category') ?? '').trim().toUpperCase();
       if (category && !categoryIds.has(category)) throw invalid('category 必须为标准槽位 ID');
       const market = params.get('market') ?? 'all';
-      if (!['cn', 'global', 'all'].includes(market)) throw invalid('market 只能是 cn、global 或 all');
+      if (!['cn', 'global', 'unverified', 'all'].includes(market)) throw invalid('market 只能是 cn、global、unverified 或 all');
       const limit = pagination(params.get('limit'), 8, 1, 20, 'limit');
       const compact = normalize(query);
       if (!compact) return { items: [] };
