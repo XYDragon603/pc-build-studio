@@ -53,3 +53,21 @@ describe('打开存档时补全规格', () => {
     expect(same).toBe(saved);
   });
 });
+
+describe('规格刷新收敛（换件列表反复中止请求的回归）', () => {
+  it('目录规格含对象字段时，刷新一次后不再判为过期，方案对象不再变化', async () => {
+    const { buildReducer } = await import('../domain/build');
+    const { demoBuild } = await import('../domain/demoData');
+    const { staleSpecs } = await import('./data');
+    // 每次读取都返回新对象（与 hardwareDetails 的行为相同）
+    const item = () => ({ id: 'zol-board', category: 'MOTHERBOARD', name: 'B850M', specs: { socket: 'AM5', memoryType: 'DDR5', formFactor: 'MICRO ATX', gpuPcieLink: { gen: 5, lanes: 16 }, m2Links: [{ slot: 'M.2_1', source: 'CPU', protocol: 'NVME', gen: 5, lanes: 4 }] } });
+    let b = demoBuild();
+    b = { ...b, slots: { ...b.slots, board: { locked: false, part: { ...b.slots.board.part!, catalogId: 'zol-board' } } } };
+    const first = staleSpecs(b, { 'zol-board': item() as never });
+    expect(first.length).toBe(1);
+    for (const r of first) b = buildReducer(b, { type: 'refreshSpecs', slot: r.slot, specs: r.specs });
+    expect(staleSpecs(b, { 'zol-board': item() as never })).toEqual([]);
+    const again = buildReducer(b, { type: 'refreshSpecs', slot: 'board', specs: staleSpecs(b, { 'zol-board': item() as never })[0]?.specs ?? { gpuPcieLink: { gen: 5, lanes: 16 } } });
+    expect(again).toBe(b);
+  });
+});

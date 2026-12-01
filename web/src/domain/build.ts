@@ -2,6 +2,17 @@ import { partFromCandidate } from './demoData';
 import { PERIPHERALS, SLOTS, withAllSlots } from './slots';
 import type { Build, Candidate, CustomPart, Part, PartSpecs, SlotId } from './types';
 
+/**
+ * 规格值按内容比较。hardwareDetails 每次返回新的对象 / 数组（PCIe 链路、M.2 链路、插槽列表等），
+ * 用 === 比较永远不相等，曾导致编辑页“刷新规格 → 新方案对象 → 再刷新”无限循环（换件列表反复中止请求、草稿反复保存）。
+ */
+export function sameSpecValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  return canonicalJson(a) === canonicalJson(b);
+}
+const canonicalJson = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, (x as Record<string, unknown>)[k]])) : x));
+
 export type BuildAction =
   | { type: 'setBudget'; cents: number }
   | { type: 'toggleScenario'; key: string }
@@ -61,7 +72,7 @@ export function buildReducer(b: Build, a: BuildAction): Build {
       return updateSlot(b, a.slot, s => {
         if (!s.part) return s;
         const specs = { ...s.part.specs, ...a.specs };
-        const same = Object.keys(specs).every(k => specs[k as keyof PartSpecs] === s.part!.specs[k as keyof PartSpecs]);
+        const same = Object.keys(specs).every(k => sameSpecValue(specs[k as keyof PartSpecs], s.part!.specs[k as keyof PartSpecs]));
         return same ? s : { ...s, part: { ...s.part, specs } };
       });
     case 'addCustom':

@@ -4,6 +4,7 @@ import { api, type CatalogItem, type EstimateBasis } from '../api/client';
 import { estimatePower } from '../domain/compat';
 import { isIntegratedGpu, STOCK_COOLER_NAME } from '../domain/plan';
 import { catalogSpecs } from '../domain/catalog';
+import { sameSpecValue } from '../domain/build';
 import { ALL_SLOTS } from '../domain/slots';
 import type { Build, PartSpecs, SlotId } from '../domain/types';
 
@@ -42,7 +43,7 @@ export function staleSpecs(build: Build, items: Record<string, CatalogItem | nul
     const item = part?.catalogId ? items[part.catalogId] : null;
     if (!part || !item) return [];
     const fresh = catalogSpecs(id, item.specs);
-    const changed = (Object.keys(fresh) as (keyof PartSpecs)[]).some(k => fresh[k] !== part.specs[k]);
+    const changed = (Object.keys(fresh) as (keyof PartSpecs)[]).some(k => !sameSpecValue(fresh[k], part.specs[k]));
     return changed ? [{ slot: id, specs: fresh }] : [];
   });
 }

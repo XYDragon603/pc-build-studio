@@ -157,4 +157,6 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* 加载指示是进度信息，系统关闭动画时仍保持慢速旋转 */
+  .spin { animation: spin 1.6s linear infinite !important; }
 }

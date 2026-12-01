@@ -36,7 +36,9 @@ export function PartPicker({ slot, build, onClose, onPick, onIntegrated, onCateg
   const [selected, setSelected] = useState<CatalogItem | null>(null);
   const [compare, setCompare] = useState<CatalogItem[]>([]);
   const pending = useRef<AbortController | null>(null);
-  const fit = useMemo(() => fitForSlot(slot, build), [slot, build]);
+  // 兼容筛选条件按内容缓存：方案里其他变化（草稿保存、改名、改价）不重新发起请求
+  const fitKey = JSON.stringify(fitForSlot(slot, build));
+  const fit = useMemo(() => JSON.parse(fitKey) as ReturnType<typeof fitForSlot>, [fitKey]);
 
   // 停止输入 350ms 后自动按关键词筛选列表，不用点“搜索”
   useEffect(() => {
