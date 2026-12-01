@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildReducer, totals } from '../domain/build';
-import { boardFit, clearance, compatibility, estimatePower, gpuPowerConnector } from '../domain/compat';
+import { compatibility, estimatePower } from '../domain/compat';
 import { candidateById, demoBuild } from '../domain/demoData';
 import { catalogToCandidate } from '../domain/catalog';
 import type { Build } from '../domain/types';
@@ -10,6 +10,11 @@ import { fromApi, sameContent, toApiInput } from './mapping';
 const backendPath = '../../../src/builds.mjs';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const backend: any = await import(/* @vite-ignore */ backendPath);
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const compatPath = '../../../src/compatibility-result.mjs';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const backendCompat: any = await import(/* @vite-ignore */ compatPath);
 
 const viaBackend = (b: Build) => backend.calculateBuild(backend.normalizeBuild(toApiInput(b)));
 
@@ -32,13 +37,15 @@ describe('与后端 calculateBuild 一致', () => {
     expect(mine.remainingCents).toBe(server.totals.remainingCents);
     expect(mine.unknownPriceCount).toBe(server.totals.unknownPriceCount);
     expect(mine.filled).toBe(server.totals.filledStandardSlots);
+    // 2.2.5：功耗数值与统一检查 psuWatts 同一个 powerEstimate；旧字段全部由标准检查派生，不再有独立规则
     const p = estimatePower(b);
-    expect(p).toEqual(server.compatibility.power);
-    expect(clearance(b.slots.gpu.part?.specs.lengthMm, b.slots.case.part?.specs.maxGpuLengthMm)).toEqual(server.compatibility.gpuClearance);
-    expect(clearance(b.slots.cooler.part?.specs.heightMm, b.slots.case.part?.specs.maxCoolerHeightMm)).toEqual(server.compatibility.coolerClearance);
-    expect(clearance(b.slots.cooler.part?.specs.radiatorSizeMm, b.slots.case.part?.specs.maxRadiatorMm)).toEqual(server.compatibility.radiatorClearance);
-    expect(boardFit(b.slots.board.part?.specs.formFactor, b.slots.case.part?.specs.maxBoardFormFactor)).toEqual(server.compatibility.boardFit);
-    expect(gpuPowerConnector(b.slots.gpu.part?.specs.gpuPowerConnector, b.slots.psu.part?.specs.native16Pin)).toEqual(server.compatibility.gpuPowerConnector);
+    const power = server.compatibility.power;
+    expect({ estimatedLoadWatts: p.estimatedLoadWatts, recommendedWatts: p.recommendedWatts, ratedWatts: p.ratedWatts, gpuRecommendedWatts: p.gpuRecommendedWatts })
+      .toEqual({ estimatedLoadWatts: power.estimatedLoadWatts, recommendedWatts: power.recommendedWatts, ratedWatts: power.ratedWatts, gpuRecommendedWatts: power.gpuRecommendedWatts });
+    expect(p.status === 'warning').toBe(power.standardStatus === 'FAIL');
+    expect(backendCompat.legacyConsistent(server.compatibility)).toEqual([]);
+    const front = Object.fromEntries(compatibility(b).map(c => [c.id, c.status]));
+    for (const c of server.compatibility.checks as { id: string; status: string }[]) if (c.status !== 'NOT_APPLICABLE' && front[c.id]) expect(front[c.id]).toBe(c.status);
   });
 });
 
@@ -87,15 +94,16 @@ describe('型号目录转候选', () => {
   it('只有显卡建议电源时按建议值判断，与后端一致', () => {
     const c = catalogToCandidate(item('GPU', { lengthMm: 316.5, recommendedPsuWatts: 750 }), 'gpu');
     const b = buildReducer(demoBuild(), { type: 'addCandidate', candidate: c, priceCents: 459900, priceSource: 'manual' });
-    expect(estimatePower(b)).toEqual(viaBackend(b).compatibility.power);
+    expect(estimatePower(b)).toMatchObject({ recommendedWatts: viaBackend(b).compatibility.power.recommendedWatts, ratedWatts: viaBackend(b).compatibility.power.ratedWatts });
     expect(estimatePower(b)).toMatchObject({ status: 'warning', recommendedWatts: 750, ratedWatts: 650, estimatedLoadWatts: null });
+    expect(viaBackend(b).compatibility.power).toMatchObject({ status: 'conflict', standardStatus: 'FAIL' });
   });
 
   it('手动填价后加入的目录配件可以通过后端校验', () => {
     const c = catalogToCandidate(item('GPU', { lengthMm: 316.5, tdpWatts: 180 }), 'gpu');
     const b = buildReducer(demoBuild(), { type: 'addCandidate', candidate: c, priceCents: 459900, priceSource: 'manual' });
     expect(() => backend.normalizeBuild(toApiInput(b))).not.toThrow();
-    expect(viaBackend(b).compatibility.gpuClearance).toEqual({ status: 'pass', sizeMm: 317, limitMm: 360 });
+    expect(viaBackend(b).compatibility.gpuClearance).toMatchObject({ status: 'pass', standardStatus: 'PASS', sizeMm: 317, limitMm: 360 });
   });
 });
 
@@ -115,7 +123,8 @@ describe('板型、冷排与 16pin（目录数据）', () => {
     const server = viaBackend(b).compatibility;
     expect(server.boardFit.status).toBe('conflict');
     expect(server.radiatorClearance.status).toBe('conflict');
-    expect(server.gpuPowerConnector.status).toBe('warning');
+    // 2.2.5：旧字段由标准检查派生（gpuPower UNKNOWN → unknown），不再与 checks 矛盾
+    expect(server.gpuPowerConnector).toMatchObject({ status: 'unknown', standardStatus: 'UNKNOWN', checkId: 'gpuPower' });
     // 统一规则：板型、冷排 FAIL；16pin 显卡 + 电源没有接口数据 → 关键项待核实；前后端结论一致
     const front = Object.fromEntries(compatibility(b).map(c => [c.id, c.status]));
     expect(front).toMatchObject({ boardFit: 'FAIL', radiator: 'FAIL', gpuPower: 'UNKNOWN', gpuLength: 'PASS' });

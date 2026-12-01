@@ -7,6 +7,8 @@ import { createRequire } from 'node:module';
 import { createApiServer } from '../src/api.mjs';
 import { calculateBuild, normalizeBuild, slotTypes } from '../src/builds.mjs';
 import { hasIntegratedGraphics } from '../src/recommend.mjs';
+import { legacyConsistent } from '../src/compatibility-result.mjs';
+import { APP_VERSION, BACKUP_FORMAT, COMPATIBILITY_VERSION, ENGINE_VERSION } from '../src/version.mjs';
 
 // Exercise the same endpoint and catalog as the home screen; keep exports separate
 // from the user's saved plans and draft. No quote/search requests are made.
@@ -50,7 +52,8 @@ const money = cents => `¥${(cents / 100).toLocaleString('zh-CN', { maximumFract
 const cell = text => String(text ?? '').replaceAll('|', '\\|').replaceAll('\n', ' ');
 const labels = { cpuSocket: 'CPU 插槽', memoryType: '内存代际', bios: 'BIOS', power: '电源功率', gpuClearance: '显卡长度', coolerClearance: '风冷高度', radiatorClearance: '水冷排尺寸', boardFit: '主板板型', gpuPowerConnector: '显卡供电接口' };
 const results = [];
-const backup = { format: 1, builds: [] };
+// 2.2.5：开发审核导出（audit-export），与用户备份（user-backup）区分；含当时的兼容结论快照仅供审阅，导入时一律重新校验
+const backup = { format: BACKUP_FORMAT, kind: 'audit-export', exportedAt: null, appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: null, builds: [] };
 const server = createApiServer({ directory: join(output, '.test-store', randomUUID()), catalogDirectory: resolve('.runtime') });
 await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
 const base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -83,6 +86,10 @@ try {
       const conflicts = byStatus('FAIL'), conditional = byStatus('CONDITIONAL'), unknowns = byStatus('UNKNOWN');
       const savedOverall = build.compatibility.overall ?? null;
       assert.ok(!planChecks.some(c => c.status === 'FAIL'));
+      // 2.2.5：保存后的旧字段由标准检查派生，二者一致；保存后的整机结论与推荐结论一致
+      assert.deepEqual(legacyConsistent(build.compatibility), []);
+      assert.equal(build.compatibility.overall, plan.compatibility?.overall);
+      backup.catalogSnapshotId ??= rawResponse.meta.runtime?.catalogSnapshotId ?? null;
       if (!plan.infeasible) assert.ok(!build.compatibility.checks.some(c => c.status === 'FAIL'));
       const cpu = plan.picks.find(p => p.slot === 'CPU')?.item;
       if (plan.igpu && cpu && !hasIntegratedGraphics(cpu)) conflicts.push('核显方案 CPU 没有核显');
@@ -156,7 +163,8 @@ try {
   assert.deepEqual(readback.builds.map(b => normalizeBuild(b)), backup.builds.map(b => normalizeBuild(b)));
   const quality = await fetch(`${base}/catalog/quality-report`).then(r => r.json());
   await writeFile(join(output, '数据质量报告.json'), JSON.stringify(quality, null, 2) + '\n');
-  const sourceFiles = ['.runtime/zol-catalog.json', '.runtime/buildcores-catalog.json', '.runtime/blender-scores.json', 'data/perf-gaming.json', 'data/hardware-corrections.json', 'data/scenario-performance.json', 'src/hardware-specs.mjs', 'src/recommend.mjs', 'src/optimizer.mjs', 'src/scoring-profiles.mjs', 'src/compat-rules.mjs', 'src/catalog.mjs', 'src/api.mjs', 'web/src/domain/plan.ts', 'web/src/domain/catalog.ts', 'web/src/api/mapping.ts'];
+  backup.exportedAt = new Date().toISOString();
+  const sourceFiles = ['.runtime/zol-catalog.json', '.runtime/buildcores-catalog.json', '.runtime/blender-scores.json', 'data/perf-gaming.json', 'data/hardware-corrections.json', 'data/hardware-patches.json', 'src/builds.mjs', 'src/compatibility-result.mjs', 'src/price-evidence.mjs', 'src/version.mjs', 'data/scenario-performance.json', 'src/hardware-specs.mjs', 'src/recommend.mjs', 'src/optimizer.mjs', 'src/scoring-profiles.mjs', 'src/compat-rules.mjs', 'src/catalog.mjs', 'src/api.mjs', 'web/src/domain/plan.ts', 'web/src/domain/catalog.ts', 'web/src/api/mapping.ts'];
   const fingerprints = [];
   for (const file of sourceFiles) fingerprints.push({ file, sha256: createHash('sha256').update(await readFile(file)).digest('hex') });
   const all = results.flatMap(r => r.variants);

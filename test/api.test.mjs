@@ -127,7 +127,10 @@ test('草稿跨服务恢复，两份服务同时保存不会覆盖，备份恢�
   const backup = (await request('/builds/backup')).data;
   assert.equal(backup.builds.length, 2);
   assert.equal((await request('/builds/' + two.id, 'DELETE', { version: two.version })).status, 204);
-  assert.deepEqual((await reopened('/builds/backup', 'POST', backup)).data, { restored: 1, skipped: 1 });
+  // 2.2.5：恢复结果另含格式与重新校验记录；计数不变
+  const restoredResult = (await reopened('/builds/backup', 'POST', backup)).data;
+  assert.deepEqual({ restored: restoredResult.restored, skipped: restoredResult.skipped }, { restored: 1, skipped: 1 });
+  assert.equal(restoredResult.format, backup.format);
   assert.equal((await request('/builds/' + two.id)).data.name, '网页');
   assert.equal((await reopened('/builds/backup', 'POST', { format: 1, builds: [{ ...one, slots: [] }] })).status, 400);
   assert.equal((await request('/builds')).data.items.length, 2);

@@ -11,6 +11,7 @@ import { caseThermalCheck, coolerThermalCheck, memorySpeedCheck, pcieLink, therm
 import { accessoryCost, costBreakdown } from '../src/accessories.mjs';
 import { optimizePlans } from '../src/optimizer.mjs';
 import { repairRisks, RISK_SLOTS } from '../src/risk-repair.mjs';
+import { SCORING_VERSION } from '../src/scoring-profiles.mjs';
 import { applyPatch, loadOverlay, overlayView, rollbackPatch, validateRecord } from '../src/data-patches.mjs';
 import { createCatalog } from '../src/catalog.mjs';
 
@@ -246,7 +247,8 @@ test('13 主板内存频率数据优先，未录入时不按同平台普遍值�
   assert.equal(none.status, 'UNKNOWN'); assert.match(none.detail, /主板内存上限 \/ QVL 未录入/); assert.doesNotMatch(none.detail, /同平台/);
   assert.equal(memorySpeedCheck(cpu, { memoryMaxMTs: 6400 }, ram).status, 'CONDITIONAL', '主板官方 6400');
   assert.equal(memorySpeedCheck(cpu, { memoryMaxMTs: 6000 }, ram).status, 'CONDITIONAL', '高于主板上限：按上限运行的条件项');
-  assert.match(memorySpeedCheck(cpu, { memoryMaxMTs: 6000 }, ram).detail, /高于已知上限 6000/);
+  // 2.2.5：主板 memoryMaxMTs 口径为非 OC 标称（不是绝对上限），文案改为“高于主板非 OC 标称”
+  assert.match(memorySpeedCheck(cpu, { memoryMaxMTs: 6000 }, ram).detail, /高于主板非 OC 标称 6000/);
   assert.equal(memorySpeedCheck(cpu, { memoryMaxMTs: 6400, memoryQvl: [{ sku: 'K1', modules: 2, rank: 1, speedMTs: 6400 }] }, { ...ram, rank: 1, jedecMTs: 6400 }, 'K1').status, 'PASS', '主板 QVL 命中');
 });
 
@@ -309,7 +311,7 @@ test('16 以前全部关键问题回归：高端不降档、风扇计价、散�
   assert.ok(!/塔高.*足以|按散热器尺寸/.test(check(p, 'cpuCooling')?.detail ?? ''));
   const cable = check(p, 'gpuCable');
   assert.ok(!/按散热器限高.*推断/.test(cable.detail));
-  assert.ok(p.diagnostics.generatedAt && p.diagnostics.dataSnapshotId && p.diagnostics.rulesVersion === '2.2.3');
+  assert.ok(p.diagnostics.generatedAt && p.diagnostics.dataSnapshotId && p.diagnostics.rulesVersion === SCORING_VERSION);
   assert.equal(p.diagnostics.constraints.budgetCents, 2200000);
   assert.ok(Array.isArray(p.diagnostics.risks));
 });

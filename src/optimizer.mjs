@@ -958,12 +958,38 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     }
     let best = selectBuild(pool, strategy, t.id, t.target);
     search.final = Map.groupBy(pool, b => b.gpu?.id);
+    // 2.2.5：CPU 价值守卫——同一显卡、内存 / 硬盘容量不降、阻断项不增加的组合里，若更便宜的 CPU 使核心性能下降不到 1%、
+    // 却能省下本档预算的 5% 以上，就不为提高预算使用率而保留更贵的 CPU（性能优先策略按核心性能最大化，不适用）
+    let cpuValueGuard = null;
+    if (strategy !== 'performance' && !locked.CPU && best.cpu) {
+      const coreOf = b => b.core?.value ?? 0;
+      const minSaving = Math.max(50000, Math.round(t.target * CPU_GUARD_MIN_SAVING));
+      const cpuMetricOf = cpuMetric(profile);
+      const alternatives = pool.filter(b => (b.gpu?.id ?? null) === (best.gpu?.id ?? null) && b.igpu === best.igpu && b.cpu.id !== best.cpu.id
+        && best.total - b.total >= minSaving && coreOf(b) >= coreOf(best) * (1 - CPU_GUARD_CORE_LOSS)
+        // 只回退一档：替代 CPU 自身性能指标不低于原 CPU 的 75%，不换到上一代平台，主板 PCIe 代数不降
+        && (cpuMetricOf(b.cpu) ?? 0) >= (cpuMetricOf(best.cpu) ?? 0) * CPU_GUARD_MIN_CPU_RATIO
+        && (!b.cpu.priceFlags?.includes('legacy') || best.cpu.priceFlags?.includes('legacy')) && (!b.board.priceFlags?.includes('legacy') || best.board.priceFlags?.includes('legacy'))
+        && (b.board.specs.pcieGen ?? 0) >= (best.board.specs.pcieGen ?? 0)
+        && b.risk.blockingChecks.length <= best.risk.blockingChecks.length && !unmet(b).length
+        && (b.ram.specs.capacityGB ?? 0) >= (best.ram.specs.capacityGB ?? 0) && (b.ssd.specs.capacityGB ?? 0) >= (best.ssd.specs.capacityGB ?? 0)
+        // 更高档位的综合评分不低于下一档（档位单调）
+        && (!prevBuild || b.score.total >= prevBuild.score.total));
+      if (alternatives.length) {
+        const pick = selectBuild(alternatives, strategy, t.id, t.target);
+        cpuValueGuard = { from: best.cpu.name, to: pick.cpu.name, fromTotalCents: best.total, toTotalCents: pick.total, savedCents: best.total - pick.total,
+          coreChangePercent: coreOf(best) ? +((coreOf(pick) / coreOf(best) - 1) * 100).toFixed(2) : 0,
+          reason: `同一显卡下 ${best.cpu.name} 比 ${pick.cpu.name} 的核心性能（${profile.label}）只高 ${coreOf(pick) ? ((coreOf(best) / coreOf(pick) - 1) * 100).toFixed(2) : '?'}%，却多花 ${yuan(best.total - pick.total)}；没有明确用途收益，不为提高预算使用率而选更贵的 CPU` };
+        best = pick;
+      }
+    }
     // 2.2.3：关键风险驱动的局部替换——保留 CPU / 显卡，替换电源 / 机箱 / 散热器并全量重新校核
     materializeChecks(best);
     const tierLimit = Math.max(Math.min(t.limit, t.target), budgetTotal(best));
     const repaired = repairRisks(best, { rebuild, repairPools, workload, locked, budgetLimit: tierLimit, budgetOf: budgetTotal });
     const riskSearch = repaired.log;
     if (repaired.build !== best) { materializeChecks(repaired.build); best = repaired.build; }
+    if (cpuValueGuard) riskSearch.cpuValueGuard = cpuValueGuard;
     // 安全优先：仍有阻断项时，若候选池里有无阻断项、核心性能相差 ≤3% 的组合，按策略在其中选（安全条件先于最终性能排序，不大幅降档）
     let safeAlternative = null;
     if (best.risk.blockingChecks.length) {
@@ -983,6 +1009,35 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       } else if (safe.length) {
         safeAlternative = selectBuild(safe, strategy, t.id, t.target); materializeChecks(safeAlternative);
       }
+    }
+    // 2.2.5：保留显卡（及显存）的整机组合比较——局部替换只换电源 / 机箱 / 散热器；这里再比较同一显卡下不同 CPU、主板、机箱、散热器、电源的完整组合，
+    // 优先减少阻断项，核心性能不低于原方案 97%（不靠降低显卡档位消除风险）；并说明保留该显卡时无法消除的结构性风险
+    if (best.risk.blockingChecks.length && best.gpu && !best.igpu && !riskSearch.safetyFirst) {
+      const coreOf = b => b.core?.value ?? 0;
+      const same = requirementPool.filter(b => b.gpu?.id === best.gpu.id && budgetTotal(b) <= tierLimit);
+      // 核心性能容差与安全优先规则一致：性能优先策略只容许 CORE_EPSILON，其余策略 3%
+      const tolerance = strategy === 'performance' ? CORE_EPSILON : Math.abs(coreOf(best)) * 0.03;
+      const fewer = same.filter(b => b.risk.blockingChecks.length < best.risk.blockingChecks.length && coreOf(b) >= coreOf(best) - tolerance
+        && (!locked.CPU || b.cpu.id === best.cpu.id));
+      const distinct = key => new Set(same.map(key)).size;
+      riskSearch.gpuPreserving = { gpu: best.gpu.name, vramGB: best.gpu.specs.capacityGB ?? null, combinations: same.length,
+        distinct: { cpu: distinct(b => b.cpu.id), board: distinct(b => b.board.id), case: distinct(b => b.case?.id), cooler: distinct(b => (b.cooler === 'STOCK' ? 'STOCK' : b.cooler?.id)), psu: distinct(b => b.psu?.id) },
+        minBlocking: same.length ? Math.min(...same.map(b => b.risk.blockingChecks.length)) : null, fewerBlocking: fewer.length, result: 'unresolved' };
+      if (fewer.length) {
+        const least = Math.min(...fewer.map(b => b.risk.blockingChecks.length));
+        const pick = selectBuild(fewer.filter(b => b.risk.blockingChecks.length === least), strategy, t.id, t.target);
+        materializeChecks(pick);
+        riskSearch.gpuPreserving = { ...riskSearch.gpuPreserving, result: pick.risk.blockingChecks.length ? 'reduced' : 'resolved', from: riskSearch.final ?? riskSearch.initial,
+          to: { totalCents: pick.total, blockingChecks: pick.risk.blockingChecks, parts: { CPU: pick.cpu.name, MOTHERBOARD: pick.board.name, CASE: pick.case?.name, COOLER: pick.cooler === 'STOCK' ? '原装散热' : pick.cooler?.name, PSU: pick.psu?.name } },
+          coreChangePercent: coreOf(best) ? +((coreOf(pick) / coreOf(best) - 1) * 100).toFixed(2) : 0 };
+        // 替换记录的最终状态与实际方案一致
+        riskSearch.final = { totalCents: pick.total, coreTotalCents: pick.coreTotal ?? pick.total, blockingChecks: pick.risk.blockingChecks,
+          parts: { CPU: pick.cpu.name, GPU: pick.gpu.name, MOTHERBOARD: pick.board.name, RAM: pick.ram.name, SSD: pick.ssd.name, PSU: pick.psu?.name, CASE: pick.case?.name, COOLER: pick.cooler === 'STOCK' ? '原装散热' : pick.cooler?.name } };
+        best = pick;
+        if (!pick.risk.blockingChecks.length) safeAlternative = null;
+      }
+      const structural = structuralRisks(best, same, items, workload);
+      if (structural.length) riskSearch.structural = structural;
     }
     search.winner = best;
     const notes = [];
@@ -1013,6 +1068,11 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     const powerLimit = powerLimitPlan(best, rebuild, workload, profile);
     if (riskSearch.result !== 'none') notes.push(riskSearch.result === 'resolved' ? `局部替换消除了全部关键风险：${riskSearch.replacements.map(r => `${r.from} → ${r.to}`).join('；')}。` : riskSearch.result === 'reduced' ? `局部替换减少了关键风险（剩余 ${riskSearch.final.blockingChecks.join('、')}）：${riskSearch.replacements.map(r => `${r.from} → ${r.to}`).join('；')}。` : `关键风险局部替换：${riskSearch.reason ?? '没有可用替代'}。`);
     if (riskSearch.safetyFirst) notes.push(`安全优先：${riskSearch.safetyFirst.reason}（核心性能变化 ${riskSearch.safetyFirst.coreChangePercent}%）。`);
+    if (riskSearch.cpuValueGuard) notes.push(`CPU 价值守卫：${riskSearch.cpuValueGuard.reason}（改用 ${riskSearch.cpuValueGuard.to}，省 ${yuan(riskSearch.cpuValueGuard.savedCents)}）。`);
+    if (riskSearch.gpuPreserving) notes.push(riskSearch.gpuPreserving.result === 'unresolved'
+      ? `保留显卡 ${riskSearch.gpuPreserving.gpu} 比较了 ${riskSearch.gpuPreserving.combinations} 个完整组合（CPU ${riskSearch.gpuPreserving.distinct.cpu} 种、机箱 ${riskSearch.gpuPreserving.distinct.case} 种、散热器 ${riskSearch.gpuPreserving.distinct.cooler} 种、电源 ${riskSearch.gpuPreserving.distinct.psu} 种），没有阻断项更少的组合。`
+      : `保留显卡 ${riskSearch.gpuPreserving.gpu} 的组合比较：阻断项减少为 ${riskSearch.gpuPreserving.to.blockingChecks.length} 项（核心性能变化 ${riskSearch.gpuPreserving.coreChangePercent}%）。`);
+    for (const r of riskSearch.structural ?? []) notes.push(`无法通过换配套硬件消除（${r.check}）：${r.detail}`);
     if (safeAlternative) notes.push(`另有无阻断项的独立备选（${yuan(safeAlternative.total)}），核心性能较低，见 safeAlternative；主方案为待核实方案，不是已确认推荐。`);
     if (powerLimit?.feasible) notes.push(`CPU 散热证据不足：可按 ${powerLimit.targetW}W 降功耗运行（BIOS 设置见 powerLimitOption），性能降幅未量化。`);
     const plan = toPlan(best, profile, workload);
@@ -1078,6 +1138,36 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
   });
   return { plans, meta: { generatedAt, softwareVersion: SOFTWARE_VERSION, dataSnapshotId, profile: key, workload, strategy, stats, candidateLog, gpuAlternatives,
     productStatusFilter: { allowUsed, allowModified, excluded: excludedByStatus.filter(i => ['CPU', 'GPU'].includes(i.category)).map(i => ({ id: i.id, name: i.name, status: statusOf(i), reason: i.productStatusReason ?? productStatus(i).reason })) }, elapsedMs: Math.round(performance.now() - started), scoringVersion: SCORING_VERSION, exportedAt: new Date().toISOString() } };
+}
+
+// 2.2.5：CPU 价值守卫参数——核心性能损失 <1%、节省 ≥ 本档预算 5%（至少 ¥500）
+const CPU_GUARD_CORE_LOSS = 0.01;
+const CPU_GUARD_MIN_SAVING = 0.05;
+const CPU_GUARD_MIN_CPU_RATIO = 0.75;
+
+/**
+ * 保留当前显卡时无法通过更换配套硬件消除的阻断项（2.2.5），给出真实原因：
+ *   caseAirflow  显卡功耗 + 候选中最低 CPU 持续功耗仍 >600W（关键阈值）：只能用整机持续温度实测确认，或降低显卡档位 / 功耗
+ *   gpuCable     目录中公布显卡高度限制 / 16pin 供电线空间的机箱数量（多数机箱不公布，属于数据缺口，需实测或厂商确认）
+ */
+function structuralRisks(best, samePool, items, workload) {
+  const out = [];
+  const ids = best.risk.blockingChecks;
+  if (ids.includes('caseAirflow') && best.gpu) {
+    const gpuW = gpuPowerWatts(best.gpu.specs) ?? 0;
+    const cpuWs = [best, ...samePool].map(b => sustainedPower(b.cpu.specs, b.board.specs, workload)).filter(w => w > 0);
+    const minCpu = cpuWs.length ? Math.min(...cpuWs) : null;
+    const tested = items.filter(i => i.category === 'CASE' && i.specs?.thermalTests?.some(t => t.kind === 'measured')).length;
+    if (minCpu != null && gpuW + minCpu > 600) out.push({ check: 'caseAirflow', kind: 'structural', gpuWatts: gpuW, minCpuWatts: minCpu, minTotalWatts: gpuW + minCpu, casesWithSystemThermalTest: tested,
+      detail: `保留 ${best.gpu.name}（约 ${gpuW}W）时，已比较的 ${new Set([best, ...samePool].map(b => b.cpu.id)).size} 种 CPU 中最低持续功耗 ${minCpu}W，整机持续负载至少 ${gpuW + minCpu}W，仍高于 600W 关键阈值；更换 CPU、机箱、散热器或电源都不能把这一项降到工程判断范围。需要覆盖该负载的整机持续温度实测（目录中有整机温度实测的机箱 ${tested} 个），或降低显卡档位 / 功耗上限。` });
+  }
+  if (ids.includes('gpuCable')) {
+    const cases = items.filter(i => i.category === 'CASE' && i.market === 'cn');
+    const withData = cases.filter(i => i.specs?.gpuCableClearanceMm != null || i.specs?.maxGpuHeightMm != null).length;
+    out.push({ check: 'gpuCable', kind: 'data-gap', casesWithData: withData, casesTotal: cases.length,
+      detail: `目录 ${cases.length} 个国内机箱中 ${withData} 个公布了显卡高度限制或 16pin 供电线空间；其余机箱不能据散热器限高推断供电线空间，需实测侧板空间或取得机箱 / 线材厂商数据。` });
+  }
+  return out;
 }
 
 /** 锁定配件之间确认不兼容时说明是哪一项 */
