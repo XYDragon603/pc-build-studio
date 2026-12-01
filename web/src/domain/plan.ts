@@ -12,8 +12,9 @@ import { INTEGRATED_GPU_NAME, STOCK_COOLER_NAME } from './placeholders';
 
 export { INTEGRATED_GPU_NAME, STOCK_COOLER_NAME };
 
+// 2.2.5：核显 / 原装散热不是用户报价，价格来源标为 placeholder
 const placeholder = (name: string, spec: string): Part => ({
-  name, spec, priceCents: 0, quantity: 1, priceSource: 'manual', catalogId: null, note: spec, url: null, specs: {},
+  name, spec, priceCents: 0, quantity: 1, priceSource: 'placeholder', origin: 'placeholder', catalogId: null, note: spec, url: null, specs: {},
 });
 
 export const isIntegratedGpu = (part: Part | null | undefined) => part?.name === INTEGRATED_GPU_NAME;
@@ -37,7 +38,8 @@ export function planToBuild(plan: PlanResult, budgetCents: number, scenarios: st
     const record = item.priceRecord;
     const priceSource: Part['priceSource'] = record ? record.priceType === 'verified' ? 'verified' : record.priceType === 'manual' ? 'manual' : 'historical' : 'estimate';
     const provenance = record ? `；价格来源 ${record.sourceName}，${record.observedAt}，${record.condition}，库存 ${record.stockStatus}${record.sourceUrl ? `，${record.sourceUrl}` : ''}` : `；目录估算，价格观察时间 ${item.priceObservedAt ?? '未知'}`;
-    return partFromCandidate(catalogToCandidate(item, slot), item.estimatedPriceCents!, priceSource, `自动配置：${reason}${provenance}`.slice(0, 1000));
+    const part = partFromCandidate(catalogToCandidate(item, slot), item.estimatedPriceCents!, priceSource, `自动配置：${reason}${provenance}`.slice(0, 1000));
+    return { ...part, origin: 'catalog' as const, ...(item.priceEvidence ? { priceEvidence: item.priceEvidence } : {}) };
   };
   for (const pick of plan.picks) {
     const slot = API_TO_SLOT[pick.slot];
@@ -51,8 +53,31 @@ export function planToBuild(plan: PlanResult, budgetCents: number, scenarios: st
   }
   if (plan.igpu) b.slots.gpu = { locked: false, part: placeholder(INTEGRATED_GPU_NAME, '不配独立显卡') };
   if (plan.stockCooler) b.slots.cooler = { locked: false, part: placeholder(STOCK_COOLER_NAME, '盒装自带，无需另买') };
-  for (const cost of plan.additionalCosts ?? []) b.custom.push({ id: cost.id.startsWith('custom-') ? cost.id : `custom-${cost.id}`, name: cost.name, spec: additionalCostSpec(cost), priceCents: cost.priceCents });
+  for (const cost of plan.additionalCosts ?? []) {
+    // 2.2.5：保存数量、单价、价格来源与估算区间；推荐生成的附件估算不标为用户手动报价
+    const range = cost.estimatedRangeCents?.length === 2 && cost.estimatedRangeCents.every(v => typeof v === 'number') ? cost.estimatedRangeCents as [number, number] : undefined;
+    b.custom.push({ id: cost.id.startsWith('custom-') ? cost.id : `custom-${cost.id}`, name: cost.name, spec: additionalCostSpec(cost), priceCents: cost.priceCents,
+      quantity: cost.quantity ?? 1, unitPriceCents: cost.unitPriceCents ?? null, origin: 'auto-accessory',
+      priceSource: cost.priceSource === 'user' ? 'manual' : 'estimate', ...(range ? { priceRangeCents: range } : {}) });
+  }
+  b.meta = planMeta(plan, budgetCents);
   return b;
+}
+
+/** 2.2.5：方案元数据（版本、数据快照、预算语义、策略约束、成本区间、性能依据、推荐状态），随保存 / 备份保留 */
+export function planMeta(plan: PlanResult, budgetCents: number): NonNullable<Build['meta']> {
+  const d = plan.diagnostics;
+  const range = plan.costBreakdown?.estimatedRangeCents;
+  const perf = plan.corePerformance;
+  return {
+    appVersion: d?.appVersion ?? d?.softwareVersion, engineVersion: d?.engineVersion ?? d?.rulesVersion, compatibilityVersion: d?.compatibilityVersion,
+    catalogSnapshotId: d?.catalogSnapshotId ?? d?.dataSnapshotId, generatedAt: d?.generatedAt,
+    originalBudgetCents: budgetCents, tierBudgetCents: plan.targetCents, recommendationTier: plan.id, recommendationStrategy: d?.strategy,
+    recommendationStatus: plan.recommendationStatus, savedOverall: plan.compatibility?.overall, source: 'recommendation',
+    ...(d?.constraints ? { userConstraints: d.constraints } : {}),
+    ...(range?.length === 2 ? { costRange: { lowCents: range[0], highCents: range[1] } } : {}),
+    ...(perf ? { performanceEvidence: { proxy: perf.proxy ?? null, metric: perf.metric ?? null, vramGB: perf.vram, benchmarkId: perf.benchmark?.id ?? null, basis: d?.performanceBasis ?? null, isProxy: d?.performanceIsProxy ?? null } } : {}),
+  };
 }
 
 /** 必需附件说明（V2.2.2 与后端完整总价同一模型）：数量、单价来源；估算价注明区间 */

@@ -1,6 +1,7 @@
 /**
  * 本地 API v1 客户端（docs/api.md）。开发与预览时由 Vite 代理 /api 到 127.0.0.1:4310。
  */
+import type { BuildMeta, PriceEvidence } from '../domain/types';
 const BASE = '/api/v1';
 
 export class ApiError extends Error {
@@ -22,7 +23,10 @@ export interface ApiPart {
   spec?: string;
   priceCents: number | null;
   quantity: number;
-  priceSource: 'manual' | 'demo' | 'estimate' | 'verified' | 'historical';
+  priceSource: 'manual' | 'demo' | 'estimate' | 'verified' | 'historical' | 'placeholder';
+  origin?: 'catalog' | 'auto-accessory' | 'user' | 'placeholder';
+  priceEvidence?: PriceEvidence;
+  priceRangeCents?: [number, number];
   note: string;
   url: string | null;
   specs: ApiSpecs;
@@ -40,6 +44,7 @@ export interface ApiBuildInput {
   budgetCents: number;
   scenarios: string[];
   slots: ApiSlot[];
+  meta?: BuildMeta;
 }
 
 export interface ApiDraft {
@@ -49,8 +54,22 @@ export interface ApiDraft {
 }
 
 export interface BuildBackup {
-  format: 1;
+  /** 1 = 2.2.4 及以前；2 = 带版本元数据（appVersion、compatibilityVersion、catalogSnapshotId） */
+  format: 1 | 2;
+  kind?: 'user-backup' | 'audit-export';
+  appVersion?: string;
+  compatibilityVersion?: string;
+  catalogSnapshotId?: string | null;
+  exportedAt?: string;
   builds: Omit<ApiBuild, 'totals'>[];
+}
+
+export interface RestoreResult {
+  restored: number;
+  skipped: number;
+  format?: number;
+  kind?: string;
+  revalidated?: { id: string; name: string; overall: string; versionChanged: boolean; overallChanged: boolean; note: string }[];
 }
 
 export interface ApiTotals {
@@ -140,6 +159,10 @@ export interface CatalogItem {
   id: string;
   category: string;
   name: string;
+  /** 2.2.5：价格证据（规格来源与报价来源分开、证据等级、异常标记） */
+  priceEvidence?: PriceEvidence;
+  priceAnomaly?: { reason: string; detail: string } | null;
+  invalidatedSpecs?: { field: string; value: unknown; reason: string; sourceUrl?: string | null; rule?: string; patchId?: string }[];
   manufacturer: string | null;
   mpn: string | null;
   summary: string;
@@ -237,7 +260,7 @@ export interface PlanResult extends RecommendResult {
   /** V2.2.3：CPU 散热证据不足时的降功耗运行方案（性能降幅未量化） */
   powerLimitOption?: { targetW: number; fullPowerW: number | null; feasible: boolean; biosSettings?: string[]; affectedMetrics?: string[]; performanceDelta: null; performanceNote?: string; thermalLoadW?: { cpu: number; gpu: number; total: number }; remainingConditions?: string[] };
   /** V2.2.3：生成时间、版本、数据快照、策略与约束、关键风险、评分维度 */
-  diagnostics?: { generatedAt: string; softwareVersion: string; rulesVersion: string; dataSnapshotId: string; strategy: string; constraints: Record<string, unknown>; risks: { id: string; label: string; status: string; blocking: boolean; detail: string }[]; scoreDimensions: Record<string, number>; performanceBasis: string; performanceIsProxy: boolean; cpuPerformanceAssumption: string };
+  diagnostics?: { generatedAt: string; softwareVersion: string; rulesVersion: string; dataSnapshotId: string; strategy: string; appVersion?: string; engineVersion?: string; compatibilityVersion?: string; catalogSnapshotId?: string; constraints: Record<string, unknown>; risks: { id: string; label: string; status: string; blocking: boolean; detail: string }[]; scoreDimensions: Record<string, number>; performanceBasis: string; performanceIsProxy: boolean; cpuPerformanceAssumption: string };
   /** V2.2.2：核心八件套 + 必需附件 = 完整可安装总价（totalCents） */
   coreTotalCents?: number;
   costBreakdown?: { coreCents: number; requiredAccessoriesCents: number; optionalAccessoriesCents: number; completeBuildCents: number; estimatedRangeCents: number[]; accessoryPriceStatus: 'known' | 'estimated' | 'unknown' } | null;
@@ -325,7 +348,7 @@ export const api = {
   loadDraft: () => call<{ draft: ApiDraft | null }>('/draft').then(r => r.draft),
   saveDraft: (input: ApiDraft) => call<void>('/draft', { method: 'PUT', body: input, keepalive: true }),
   backupBuilds: () => call<BuildBackup>('/builds/backup'),
-  restoreBuilds: (backup: unknown) => call<{ restored: number; skipped: number }>('/builds/backup', { method: 'POST', body: backup }),
+  restoreBuilds: (backup: unknown) => call<RestoreResult>('/builds/backup', { method: 'POST', body: backup }),
   getBuild: (id: string) => call<ApiBuild>(`/builds/${id}`),
   createBuild: (input: ApiBuildInput) => call<ApiBuild>('/builds', { method: 'POST', body: input }),
   updateBuild: (id: string, input: ApiBuildInput & { version: number }) => call<ApiBuild>(`/builds/${id}`, { method: 'PUT', body: input }),

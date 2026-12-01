@@ -2,6 +2,11 @@ import { emptySlots, PERIPHERALS, SLOTS } from '../domain/slots';
 import type { Build, CustomPart, Part, SlotId } from '../domain/types';
 import type { ApiBuild, ApiBuildInput, ApiPart, ApiSlot } from './client';
 
+/** 2.2.5：附加字段只在有值时提交（旧方案内容不变，sameContent 比较不受影响） */
+const extras = (p: { origin?: unknown; priceEvidence?: unknown; priceRangeCents?: unknown }) => ({
+  ...(p.origin ? { origin: p.origin } : {}), ...(p.priceEvidence ? { priceEvidence: p.priceEvidence } : {}), ...(p.priceRangeCents ? { priceRangeCents: p.priceRangeCents } : {}),
+});
+
 export const SLOT_TO_API: Record<SlotId, string> = {
   monitor: 'MONITOR', keyboard: 'KEYBOARD', mouse: 'MOUSE',
   cpu: 'CPU', gpu: 'GPU', board: 'MOTHERBOARD', ram: 'RAM', ssd: 'SSD', psu: 'PSU', case: 'CASE', cooler: 'COOLER',
@@ -19,7 +24,8 @@ function partToApi(p: Part): ApiPart {
     note: p.note,
     url: p.url,
     specs: { ...p.specs },
-  };
+    ...extras(p),
+  } as ApiPart;
 }
 
 function partFromApi(p: ApiPart): Part {
@@ -33,7 +39,8 @@ function partFromApi(p: ApiPart): Part {
     note: p.note ?? '',
     url: p.url ?? null,
     specs: { ...(p.specs ?? {}) },
-  };
+    ...extras(p),
+  } as Part;
 }
 
 /** 前端生成的自定义 ID 已符合后端格式；历史数据不符合时换一个合法 ID */
@@ -53,14 +60,17 @@ export function toApiInput(b: Build): ApiBuildInput {
     if (part) slots.push({ id: SLOT_TO_API[id], label, locked: b.slots[id].locked, part: partToApi(part) });
   }
   for (const c of b.custom) {
+    // 2.2.5：必需附件按“单价 × 数量”保存，价格来源保持原样（推荐生成的估算不标为手动报价）；用户自己加的项目仍为手填
+    const perUnit = c.quantity && c.quantity > 1 && c.unitPriceCents != null && c.priceCents === c.unitPriceCents * c.quantity;
     slots.push({
       id: customSlotId(c.id),
       label: c.name.slice(0, 50),
       locked: false,
-      part: { model: c.name.slice(0, 160), spec: c.spec.slice(0, 120), priceCents: c.priceCents, quantity: 1, priceSource: 'manual', note: '', url: null, specs: {} },
+      part: { model: c.name.slice(0, 160), spec: c.spec.slice(0, 120), priceCents: perUnit ? c.unitPriceCents! : c.priceCents, quantity: perUnit ? c.quantity! : 1,
+        priceSource: c.priceSource ?? 'manual', note: '', url: null, specs: {}, ...extras({ origin: c.origin, priceRangeCents: c.priceRangeCents }) } as ApiPart,
     });
   }
-  return { name: b.name.trim() || '未命名方案', budgetCents: b.budgetCents, scenarios: [...b.scenarios], slots };
+  return { name: b.name.trim() || '未命名方案', budgetCents: b.budgetCents, scenarios: [...b.scenarios], slots, ...(b.meta ? { meta: b.meta } : {}) };
 }
 
 export function fromApi(a: ApiBuild | ApiBuildInput): Build {
@@ -71,7 +81,13 @@ export function fromApi(a: ApiBuild | ApiBuildInput): Build {
     if (slot) {
       slots[slot] = { part: s.part ? partFromApi(s.part) : null, locked: s.locked };
     } else if (s.part) {
-      custom.push({ id: s.id, name: s.part.model || s.label, spec: s.part.spec ?? '', priceCents: s.part.priceCents });
+      const qty = s.part.quantity ?? 1;
+      const total = s.part.priceCents == null ? null : s.part.priceCents * qty;
+      custom.push({ id: s.id, name: s.part.model || s.label, spec: s.part.spec ?? '', priceCents: total,
+        ...(qty > 1 || s.part.origin ? { quantity: qty, unitPriceCents: s.part.priceCents } : {}),
+        ...(s.part.priceSource && s.part.priceSource !== 'manual' ? { priceSource: s.part.priceSource } : {}),
+        ...(s.part.origin === 'auto-accessory' || s.part.origin === 'user' ? { origin: s.part.origin } : {}),
+        ...(s.part.priceRangeCents ? { priceRangeCents: s.part.priceRangeCents } : {}) });
     }
   }
   const saved = 'id' in a ? a : null;
@@ -85,6 +101,7 @@ export function fromApi(a: ApiBuild | ApiBuildInput): Build {
     slots,
     custom,
     updatedAt: saved?.updatedAt ?? new Date().toISOString(),
+    ...(a.meta ? { meta: a.meta } : {}),
   };
 }
 

@@ -212,7 +212,9 @@ export default function NextApp() {
     try {
       if (file.size > 16 * 1024 ** 2) throw new Error('备份文件不能超过 16 MB');
       const result = await api.restoreBuilds(JSON.parse(await file.text()));
-      setToast(`已恢复 ${result.restored} 份方案，跳过 ${result.skipped} 份已有方案`);
+      // 2.2.5：导入后一律按当前规则重新校验，不沿用备份里保存的结论
+      const changed = result.revalidated?.filter(r => r.overallChanged).length ?? 0;
+      setToast(`已恢复 ${result.restored} 份方案，跳过 ${result.skipped} 份已有方案${result.restored ? `；已按当前规则重新校验${changed ? `，${changed} 份结论有变化` : ''}${result.format === 1 ? '（旧版备份，无版本信息）' : ''}` : ''}`);
       await refreshPlans();
     } catch (e) {
       setToast(e instanceof SyntaxError ? '备份文件不是有效的 JSON' : e instanceof Error ? e.message : '恢复失败');

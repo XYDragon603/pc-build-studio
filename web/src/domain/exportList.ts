@@ -6,7 +6,7 @@ import { PERIPHERALS, SLOTS } from './slots';
 import type { Build } from './types';
 
 const STATUS_MARK: Record<string, string> = { PASS: '✓', CONDITIONAL: '!', UNKNOWN: '?', FAIL: '✗', NOT_APPLICABLE: '–' };
-const SOURCE_TEXT: Record<string, string> = { estimate: '参考价估算（非实时）', manual: '实付 / 手填', demo: '演示价', verified: '已核实市场报价', historical: '历史报价' };
+const SOURCE_TEXT: Record<string, string> = { estimate: '参考价估算（非实时）', manual: '实付 / 手填', demo: '演示价', verified: '已核实市场报价', historical: '历史报价', placeholder: '无需购买' };
 
 const price = (c: number | null, estimate = false) =>
   c == null ? '价格未知' : c === 0 ? '已有（¥0）' : estimate ? `约 ${formatYuan(c)}（估算）` : formatYuan(c);
@@ -32,7 +32,7 @@ export function buildMarkdown(b: Build, demo: boolean): string {
         ? `| ${label} | ${s.part.name} | ${s.part.spec || '—'} | ${price(s.part.priceCents, s.part.priceSource === 'estimate')} | ${SOURCE_TEXT[s.part.priceSource] ?? '—'} | ${s.locked ? '是' : ''} |`
         : `| ${label} | 待选择 | — | — | — | |`;
     }),
-    ...b.custom.map(c => `| 自定义 | ${c.name} | ${c.spec || '—'} | ${price(c.priceCents)} | 手填 | |`),
+    ...b.custom.map(c => `| ${c.origin === 'auto-accessory' ? '必需附件' : '自定义'} | ${c.name}${c.quantity && c.quantity > 1 ? ` ×${c.quantity}` : ''} | ${c.spec || '—'} | ${price(c.priceCents, c.priceSource === 'estimate')}${c.unitPriceCents != null && c.quantity && c.quantity > 1 ? `（单价 ${formatYuan(c.unitPriceCents)}）` : ''} | ${SOURCE_TEXT[c.priceSource ?? 'manual'] ?? '—'} | |`),
     ...PERIPHERALS.flatMap(({ id, label }) => {
       const part = b.slots[id]?.part;
       return part ? [`| ${label}（外设） | ${part.name} | ${part.spec || '—'} | ${price(part.priceCents, part.priceSource === 'estimate')} | ${SOURCE_TEXT[part.priceSource] ?? '—'} | ${b.slots[id].locked ? '是' : ''} |`] : [];

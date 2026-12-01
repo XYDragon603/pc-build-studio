@@ -119,6 +119,38 @@ export interface Candidate {
   art?: { fans: 2 | 3; accent: string; body: string };
 }
 
+/** 价格证据（2.2.5）：规格来源与报价来源分开；等级由价格性质决定，观察时间更新不提升等级 */
+export interface PriceEvidence {
+  level: 'verified_quote' | 'user_quote' | 'reference' | 'estimate' | 'suspect' | 'none';
+  priceKind?: PriceEvidence['level'];
+  suspect?: boolean;
+  specSourceUrl?: string | null;
+  priceSourceUrl?: string | null;
+  priceSourceType?: string | null;
+  observedAt?: string | null;
+  quotedAt?: string | null;
+  notes?: string[];
+}
+
+/** 方案元数据（2.2.5）：生成时的版本、数据快照、预算语义、策略与约束、成本区间、性能依据、推荐状态 */
+export interface BuildMeta {
+  appVersion?: string;
+  engineVersion?: string;
+  compatibilityVersion?: string;
+  catalogSnapshotId?: string;
+  generatedAt?: string;
+  originalBudgetCents?: number;
+  tierBudgetCents?: number;
+  recommendationTier?: string;
+  recommendationStrategy?: string;
+  recommendationStatus?: string;
+  savedOverall?: string;
+  source?: 'recommendation' | 'manual' | 'import';
+  userConstraints?: Record<string, unknown>;
+  costRange?: { lowCents: number; highCents: number };
+  performanceEvidence?: Record<string, unknown>;
+}
+
 export interface Part {
   name: string;
   spec: string;
@@ -126,7 +158,11 @@ export interface Part {
   priceCents: number | null;
   quantity: number;
   /** estimate：按目录参考价估算，计入合计但单独标注 */
-  priceSource: 'manual' | 'demo' | 'estimate' | 'verified' | 'historical';
+  priceSource: 'manual' | 'demo' | 'estimate' | 'verified' | 'historical' | 'placeholder';
+  /** 配件来源：目录配件 / 推荐生成的必需附件 / 用户手动添加 / 核显、原装散热占位 */
+  origin?: 'catalog' | 'auto-accessory' | 'user' | 'placeholder';
+  priceEvidence?: PriceEvidence;
+  priceRangeCents?: [number, number];
   /** 对应的型号目录 ID，用于刷新估算价 */
   catalogId?: string | null;
   note: string;
@@ -143,7 +179,14 @@ export interface CustomPart {
   id: string;
   name: string;
   spec: string;
+  /** 合计（单价 × 数量）；界面与合计按此计算 */
   priceCents: number | null;
+  /** 2.2.5：必需附件的数量、单价、价格来源（估算 / 用户确认 / 机箱记录）与估算区间；用户手动添加的自定义项可省略 */
+  quantity?: number;
+  unitPriceCents?: number | null;
+  priceSource?: Part['priceSource'];
+  origin?: 'auto-accessory' | 'user';
+  priceRangeCents?: [number, number];
 }
 
 export interface Build {
@@ -158,4 +201,5 @@ export interface Build {
   slots: Record<SlotId, SlotState>;
   custom: CustomPart[];
   updatedAt: string;
+  meta?: BuildMeta;
 }

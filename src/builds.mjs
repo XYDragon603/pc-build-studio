@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { hardwareDetails } from './hardware-specs.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { ApiError, invalid } from './api-error.mjs';
-import { evaluateBuild, overallStatus } from './compat-rules.mjs';
+import { standardCompatibility } from './compatibility-result.mjs';
+import { APP_VERSION, BACKUP_FORMAT, COMPATIBILITY_VERSION, ENGINE_VERSION } from './version.mjs';
 
 export const slotTypes = [
   { id: 'CPU', label: '处理器' }, { id: 'GPU', label: '显卡' },
@@ -130,8 +131,10 @@ function normalizePart(value) {
     specs.sockets = inputSpecs.sockets.map(x => x.trim().toUpperCase());
   }
   const priceSource = part.priceSource ?? 'manual';
-  // estimate：按目录参考价估算，计入合计但界面单独标注
-  if (!['manual', 'demo', 'estimate', 'verified', 'historical'].includes(priceSource)) throw invalid('part.priceSource 必须为 manual、demo、estimate、verified 或 historical');
+  // estimate：按目录参考价估算，计入合计但界面单独标注；placeholder（2.2.5）：核显 / 原装散热这类不需购买的占位项，不是用户报价
+  if (!PRICE_SOURCES.includes(priceSource)) throw invalid('part.priceSource 必须为 manual、demo、estimate、verified、historical 或 placeholder');
+  const origin = part.origin ?? null;
+  if (origin != null && !PART_ORIGINS.includes(origin)) throw invalid('part.origin 无效');
   const catalogId = part.catalogId == null || part.catalogId === '' ? null : string(part.catalogId, 'part.catalogId', 120);
   if (catalogId && !/^[a-z0-9-]+$/.test(catalogId)) throw invalid('part.catalogId 格式无效');
   return {
@@ -145,7 +148,78 @@ function normalizePart(value) {
     note: string(part.note ?? '', 'part.note', 1000, true),
     url: partUrl(part.url),
     specs,
+    ...(origin ? { origin } : {}),
+    ...(part.priceRangeCents != null ? { priceRangeCents: priceRange(part.priceRangeCents) } : {}),
+    ...(part.priceEvidence != null ? { priceEvidence: normalizePriceEvidence(part.priceEvidence) } : {}),
   };
+}
+
+// 2.2.5：价格来源与配件来源。auto-accessory = 推荐生成的必需附件（估算单价 × 数量），user = 用户手动添加，catalog = 目录配件，placeholder = 核显 / 原装散热占位
+const PRICE_SOURCES = ['manual', 'demo', 'estimate', 'verified', 'historical', 'placeholder'];
+const PART_ORIGINS = ['catalog', 'auto-accessory', 'user', 'placeholder'];
+const EVIDENCE_LEVELS = ['verified_quote', 'user_quote', 'reference', 'estimate', 'suspect', 'none'];
+
+function priceRange(value) {
+  if (!Array.isArray(value) || value.length !== 2) throw invalid('part.priceRangeCents 必须为 [下限, 上限]');
+  const [lo, hi] = value.map((v, i) => integer(v, `part.priceRangeCents[${i}]`, 0, 100000000));
+  if (lo > hi) throw invalid('part.priceRangeCents 下限不能大于上限');
+  return [lo, hi];
+}
+
+function httpsOrNull(value, field) {
+  if (value == null || value === '') return null;
+  try {
+    const u = new URL(string(value, field, 2048));
+    if (u.protocol !== 'https:') throw new Error();
+    return u.href;
+  } catch { throw invalid(field + ' 必须为 HTTPS 链接'); }
+}
+
+function timeOrNull(value, field) {
+  if (value == null) return null;
+  if (typeof value !== 'string' || value.length > 40 || !Number.isFinite(Date.parse(value))) throw invalid(field + ' 不是有效时间');
+  return new Date(value).toISOString();
+}
+
+/** 价格证据（规格来源与报价来源分开；等级由价格性质决定，不由时间决定） */
+function normalizePriceEvidence(value) {
+  const e = object(value, 'part.priceEvidence');
+  if (!EVIDENCE_LEVELS.includes(e.level)) throw invalid('part.priceEvidence.level 无效');
+  if (e.priceKind != null && !EVIDENCE_LEVELS.includes(e.priceKind)) throw invalid('part.priceEvidence.priceKind 无效');
+  if (e.notes != null && !Array.isArray(e.notes)) throw invalid('part.priceEvidence.notes 必须为数组');
+  const notes = (e.notes ?? []).slice(0, 6).map((n, i) => string(n, `part.priceEvidence.notes[${i}]`, 400, true));
+  return { level: e.level, priceKind: e.priceKind ?? e.level, suspect: e.suspect === true,
+    specSourceUrl: httpsOrNull(e.specSourceUrl, 'part.priceEvidence.specSourceUrl'), priceSourceUrl: httpsOrNull(e.priceSourceUrl, 'part.priceEvidence.priceSourceUrl'),
+    priceSourceType: e.priceSourceType == null ? null : string(e.priceSourceType, 'part.priceEvidence.priceSourceType', 40),
+    observedAt: timeOrNull(e.observedAt, 'part.priceEvidence.observedAt'), quotedAt: timeOrNull(e.quotedAt, 'part.priceEvidence.quotedAt'), notes };
+}
+
+const META_STRINGS = ['appVersion', 'engineVersion', 'compatibilityVersion', 'catalogSnapshotId', 'recommendationTier', 'recommendationStrategy', 'recommendationStatus', 'savedOverall', 'source'];
+const META_CENTS = ['originalBudgetCents', 'tierBudgetCents'];
+function smallJson(value, field, max) {
+  if (value == null) return null;
+  object(value, field);
+  const text = JSON.stringify(value);
+  if (text.length > max) throw invalid(field + ' 超过大小上限');
+  return JSON.parse(text);
+}
+
+/** 方案元数据（2.2.5，可选）：生成时的版本、数据快照、预算语义、策略、约束、成本区间、性能依据、推荐状态 */
+export function normalizeMeta(value) {
+  if (value == null) return null;
+  const m = object(value, 'meta');
+  const out = {};
+  for (const k of META_STRINGS) if (m[k] != null) out[k] = string(m[k], 'meta.' + k, 64);
+  for (const k of META_CENTS) if (m[k] != null) out[k] = integer(m[k], 'meta.' + k, 0, 100000000);
+  if (m.generatedAt != null) out.generatedAt = timeOrNull(m.generatedAt, 'meta.generatedAt');
+  if (m.costRange != null) {
+    const r = object(m.costRange, 'meta.costRange');
+    out.costRange = { lowCents: integer(r.lowCents, 'meta.costRange.lowCents', 0, 100000000), highCents: integer(r.highCents, 'meta.costRange.highCents', 0, 100000000) };
+    if (out.costRange.lowCents > out.costRange.highCents) throw invalid('meta.costRange 下限不能大于上限');
+  }
+  if (m.userConstraints != null) out.userConstraints = smallJson(m.userConstraints, 'meta.userConstraints', 4000);
+  if (m.performanceEvidence != null) out.performanceEvidence = smallJson(m.performanceEvidence, 'meta.performanceEvidence', 2000);
+  return Object.keys(out).length ? out : null;
 }
 
 export function normalizeBuild(input) {
@@ -175,8 +249,9 @@ export function normalizeBuild(input) {
     || new Set(scenarios).size !== scenarios.length) {
     throw invalid('scenarios 必须为最多 8 个不重复的小写标识');
   }
+  const meta = normalizeMeta(input.meta);
   return { name: string(input.name, 'name', 80),
-    budgetCents: integer(input.budgetCents, 'budgetCents', 0, 100000000), scenarios, slots };
+    budgetCents: integer(input.budgetCents, 'budgetCents', 0, 100000000), scenarios, slots, ...(meta ? { meta } : {}) };
 }
 
 /** 配件尺寸与机箱限值比较；任一缺失为 unknown */
@@ -190,34 +265,38 @@ export function boardFit(board, maxBoard) {
   return { status: size <= limit ? 'pass' : 'conflict', formFactor: board, maxFormFactor: maxBoard };
 }
 
-/** 16pin 显卡：电源有原生 16pin 为 pass，未标注时提示核对或使用转接线；非 16pin 显卡不检查 */
-function gpuPowerConnector(connector, native16Pin) {
-  if (!connector || !/16\s*PIN/.test(connector)) return { status: 'unknown', required: connector ?? null };
-  return { status: native16Pin ? 'pass' : 'warning', required: connector };
-}
-
 export function clearance(sizeMm, limitMm) {
   if (!sizeMm || !limitMm) return { status: 'unknown', sizeMm: sizeMm ?? null, limitMm: limitMm ?? null };
   return { status: sizeMm <= limitMm ? 'pass' : 'conflict', sizeMm, limitMm };
-}
-
-function compareSpecs(first, second) {
-  if (!first || !second) return 'unknown';
-  return first === second ? 'pass' : 'conflict';
 }
 
 /** 配置页用占位配件表示“用核显”“用原装散热”（名称与前端 domain/plan.ts 一致） */
 const IGPU_MODEL = '使用 CPU 核显';
 const STOCK_COOLER_MODEL = 'CPU 原装散热器';
 
-function unifiedCompatibility(build) {
+/** 标准兼容性结果（与推荐页、配置页同一规则与同一参数：核显 / 原装散热占位、安静优先） */
+export function buildCompatibility(build) {
   const lookup = Object.fromEntries(build.slots.map(slot => [slot.id, slot.part]));
   const igpu = lookup.GPU?.model === IGPU_MODEL;
   const stockCooler = lookup.COOLER?.model === STOCK_COOLER_MODEL;
   const parts = Object.fromEntries(slotTypes.map(({ id }) => [id, lookup[id] && !(id === 'GPU' && igpu) && !(id === 'COOLER' && stockCooler)
     ? { name: lookup[id].model, specs: lookup[id].specs } : null]));
-  const checks = evaluateBuild(parts, { igpu, stockCooler });
-  return { overall: overallStatus(checks), checks };
+  return standardCompatibility(parts, { igpu, stockCooler, workload: { quiet: (build.scenarios ?? []).includes('quiet') } });
+}
+
+/** 重新校验记录：保存时的版本 / 结论与当前运行结果比较；旧备份（无元数据）一律按当前规则重新校验，不沿用保存的结论 */
+function revalidation(build, overall) {
+  const saved = build.meta ?? null;
+  const savedWith = saved && (saved.compatibilityVersion || saved.appVersion)
+    ? { appVersion: saved.appVersion ?? null, compatibilityVersion: saved.compatibilityVersion ?? null, catalogSnapshotId: saved.catalogSnapshotId ?? null, overall: saved.savedOverall ?? null } : null;
+  const versionChanged = !savedWith || savedWith.compatibilityVersion !== COMPATIBILITY_VERSION;
+  const overallChanged = savedWith?.overall != null && savedWith.overall !== overall;
+  let note;
+  if (!savedWith) note = '保存时没有记录版本（format 1 或 2.2.4 以前的方案），已按当前规则重新校验；不沿用备份中保存的结论';
+  else if (versionChanged) note = `保存时兼容性规则 ${savedWith.compatibilityVersion ?? '未知'}，当前 ${COMPATIBILITY_VERSION}，已重新校验${overallChanged ? `：结论由 ${savedWith.overall} 变为 ${overall}` : ''}`;
+  else if (overallChanged) note = `规则版本相同，但配件规格或数据变化：结论由 ${savedWith.overall} 变为 ${overall}`;
+  else note = '规则版本相同，结论未变';
+  return { current: { appVersion: APP_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, overall }, savedWith, versionChanged, overallChanged, note };
 }
 
 export function calculateBuild(build) {
@@ -227,39 +306,23 @@ export function calculateBuild(build) {
   const totalCents = cost(build.slots.filter(slot => !peripheralIds.has(slot.id)));
   const peripheralCents = cost(build.slots.filter(slot => peripheralIds.has(slot.id)));
   const lookup = Object.fromEntries(build.slots.map(slot => [slot.id, slot.part]));
-  const cpu = lookup.CPU?.specs;
-  const board = lookup.MOTHERBOARD?.specs;
-  const gpu = lookup.GPU?.specs;
-  const ram = lookup.RAM?.specs;
-  const psu = lookup.PSU?.specs;
-  const estimatedLoadWatts = cpu?.maxPowerWatts && gpu?.maxPowerWatts
-    ? cpu.maxPowerWatts * lookup.CPU.quantity + gpu.maxPowerWatts * lookup.GPU.quantity + 75 : null;
-  // 估算值与显卡厂商的建议电源都有时取较大者；只有其一时用其一
-  const gpuRecommendedWatts = gpu?.recommendedPsuWatts ?? null;
-  const candidates = [estimatedLoadWatts === null ? null : Math.ceil(estimatedLoadWatts * 1.25), gpuRecommendedWatts].filter(v => v !== null);
-  const recommendedWatts = candidates.length ? Math.max(...candidates) : null;
-  const ratedWatts = psu?.ratedWatts ?? null;
-  let powerStatus = 'unknown';
-  if (recommendedWatts !== null && ratedWatts !== null) {
-    powerStatus = ratedWatts >= recommendedWatts ? 'pass' : 'warning';
-  }
+  // 2.2.5：只有一个标准结果；旧字段由标准检查派生（compatibility-result.mjs），不再用另一套规则独立计算
+  const standard = buildCompatibility(build);
   return {
     ...build,
     totals: { totalCents, peripheralCents, grandTotalCents: totalCents + peripheralCents, remainingCents: build.budgetCents - totalCents - peripheralCents,
       unknownPriceCount: parts.filter(part => part.priceCents === null).length,
       filledStandardSlots: slotTypes.filter(type => lookup[type.id]).length },
     compatibility: {
-      cpuSocket: compareSpecs(cpu?.socket, board?.socket),
-      memoryType: compareSpecs(board?.memoryType, ram?.memoryType),
-      bios: 'unknown',
-      power: { status: powerStatus, estimatedLoadWatts, recommendedWatts, ratedWatts, gpuRecommendedWatts },
-      gpuClearance: clearance(gpu?.lengthMm, lookup.CASE?.specs?.maxGpuLengthMm),
-      coolerClearance: clearance(lookup.COOLER?.specs?.heightMm, lookup.CASE?.specs?.maxCoolerHeightMm),
-      radiatorClearance: clearance(lookup.COOLER?.specs?.radiatorSizeMm, lookup.CASE?.specs?.maxRadiatorMm),
-      boardFit: boardFit(board?.formFactor, lookup.CASE?.specs?.maxBoardFormFactor),
-      gpuPowerConnector: gpuPowerConnector(gpu?.gpuPowerConnector, psu?.native16Pin),
-      // 统一规则（与自动推荐、配置页相同）：五种状态的逐项检查与整机结论
-      ...unifiedCompatibility(build),
+      version: COMPATIBILITY_VERSION,
+      // 旧字段（format 1 兼容）：由下方标准检查派生，status 与 standardStatus 一一对应
+      legacyDerivedFrom: 'checks',
+      ...standard.legacy,
+      // 标准结果：五种状态的逐项检查与整机结论（与自动推荐、配置页相同）
+      overall: standard.overall,
+      checks: standard.checks,
+      risk: standard.risk,
+      revalidation: revalidation(build, standard.overall),
     },
   };
 }
@@ -322,12 +385,21 @@ export class BuildRepository {
     return calculateBuild(this.find(await this.read(), id));
   }
 
-  async backup() {
-    return { format: 1, builds: Object.values(await this.read()) };
+  /**
+   * 用户备份（format 2）：版本元数据 + 方案原始内容（不含计算出的兼容结论：导入后一律按当前规则重新校验）。
+   * kind 区分用户保存的备份（user-backup）与开发审核导出（audit-export，含当时的兼容结论快照，仅供审阅）。
+   */
+  async backup(runtime = {}) {
+    return { format: BACKUP_FORMAT, kind: 'user-backup', exportedAt: new Date().toISOString(), appVersion: APP_VERSION, engineVersion: ENGINE_VERSION,
+      compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: runtime.catalogSnapshotId ?? null, builds: Object.values(await this.read()) };
   }
 
   restore(input) {
-    if (input.format !== 1 || !Array.isArray(input.builds) || input.builds.length > 200) {
+    // format 1（2.2.4 及以前）与 2 都接受；更新的格式拒绝（不猜测字段含义）；备份中的 totals / compatibility 一律忽略并重新计算
+    if (!Number.isSafeInteger(input.format) || input.format < 1) throw invalid('方案备份文件格式无效');
+    if (input.format > BACKUP_FORMAT) throw invalid(`备份格式 ${input.format} 比当前程序支持的 ${BACKUP_FORMAT} 新，请先升级程序`);
+    if (input.format === 2 && input.kind != null && !['user-backup', 'audit-export'].includes(input.kind)) throw invalid('备份类型无效');
+    if (!Array.isArray(input.builds) || input.builds.length > 200) {
       throw invalid('方案备份文件格式无效');
     }
     const incoming = new Map();
@@ -346,7 +418,12 @@ export class BuildRepository {
         throw new ApiError(409, 'BUILD_LIMIT', '恢复后会超过本机 200 份方案的上限');
       }
       for (const [id, entry] of additions) builds[id] = entry;
-      return { restored: additions.length, skipped: incoming.size - additions.length };
+      const restored = additions.map(([, entry]) => calculateBuild(entry));
+      return { restored: additions.length, skipped: incoming.size - additions.length, format: input.format,
+        kind: input.kind ?? (input.format === 1 ? 'legacy-format-1' : 'user-backup'),
+        sourceVersions: { appVersion: input.appVersion ?? null, compatibilityVersion: input.compatibilityVersion ?? null, catalogSnapshotId: input.catalogSnapshotId ?? null },
+        revalidated: restored.map(b => ({ id: b.id, name: b.name, overall: b.compatibility.overall, versionChanged: b.compatibility.revalidation.versionChanged,
+          overallChanged: b.compatibility.revalidation.overallChanged, note: b.compatibility.revalidation.note })) };
     });
   }
 

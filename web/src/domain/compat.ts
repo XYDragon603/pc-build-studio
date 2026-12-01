@@ -1,4 +1,4 @@
-import { evaluateBuild, type CompatCheck, type CompatParts, type CompatSlot, type CompatStatus } from '../../../src/compat-rules.mjs';
+import { evaluateBuild, powerEstimate, type CompatCheck, type CompatParts, type CompatSlot, type CompatStatus } from '../../../src/compat-rules.mjs';
 import { INTEGRATED_GPU_NAME, STOCK_COOLER_NAME } from './placeholders';
 import type { Build } from './types';
 
@@ -15,20 +15,20 @@ export interface Check {
   critical?: boolean;
 }
 
-/** 与后端 calculateBuild 相同的功耗规则：CPU 与显卡峰值合计 + 75W，建议电源留 25% 余量。 */
+/**
+ * 整机功耗（2.2.5）：与统一检查 psuWatts 用同一个 powerEstimate（compat-rules.mjs），不再有单独的前端规则。
+ * status 与标准检查 psuWatts 的结论一致（PASS → pass、FAIL → warning、其余 → unknown），界面只用于显示。
+ */
 export function estimatePower(b: Build) {
+  const igpu = b.slots.gpu.part?.name === INTEGRATED_GPU_NAME;
   const cpu = b.slots.cpu.part;
-  const gpu = b.slots.gpu.part;
-  const cpuW = cpu?.specs.maxPowerWatts;
-  const gpuW = gpu?.specs.maxPowerWatts;
-  const estimatedLoadWatts = cpuW && gpuW ? cpuW * cpu!.quantity + gpuW * gpu!.quantity + 75 : null;
-  // 估算值与显卡厂商建议电源都有时取较大者（与后端一致）
-  const gpuRecommendedWatts = gpu?.specs.recommendedPsuWatts ?? null;
-  const options = [estimatedLoadWatts === null ? null : Math.ceil(estimatedLoadWatts * 1.25), gpuRecommendedWatts].filter((v): v is number => v !== null);
-  const recommendedWatts = options.length ? Math.max(...options) : null;
+  const gpu = igpu ? null : b.slots.gpu.part;
+  const p = cpu ? powerEstimate(cpu.specs as Record<string, unknown>, (gpu?.specs ?? null) as Record<string, unknown> | null, { igpu }) : null;
   const ratedWatts = b.slots.psu.part?.specs.ratedWatts ?? null;
-  const status = recommendedWatts !== null && ratedWatts !== null ? (ratedWatts >= recommendedWatts ? 'pass' : 'warning') : 'unknown';
-  return { status, estimatedLoadWatts, recommendedWatts, ratedWatts, gpuRecommendedWatts } as const;
+  const recommendedWatts = p?.recommended ?? null;
+  // 与 psuWatts 相同：额定低于校核需求 → warning（FAIL）；缺少计算需求 → unknown；否则 pass
+  const status = recommendedWatts === null || ratedWatts === null ? 'unknown' : ratedWatts < recommendedWatts ? 'warning' : p?.calculated == null ? 'unknown' : 'pass';
+  return { status, estimatedLoadWatts: p?.load ?? null, recommendedWatts, ratedWatts, gpuRecommendedWatts: p?.manufacturer ?? null } as const;
 }
 
 /** 与后端 clearance 相同：配件尺寸不超过机箱限值即通过，任一缺失为 unknown */
@@ -45,12 +45,6 @@ export function boardFit(board?: string, maxBoard?: string) {
   const limit = maxBoard ? BOARD_RANK[maxBoard] : undefined;
   if (!size || !limit) return { status: 'unknown', formFactor: board ?? null, maxFormFactor: maxBoard ?? null } as const;
   return { status: size <= limit ? 'pass' : 'conflict', formFactor: board!, maxFormFactor: maxBoard! } as const;
-}
-
-/** 与后端 gpuPowerConnector 相同：只检查 16pin 显卡 */
-export function gpuPowerConnector(connector?: string, native16Pin?: boolean) {
-  if (!connector || !/16\s*PIN/.test(connector)) return { status: 'unknown', required: connector ?? null } as const;
-  return { status: native16Pin ? 'pass' : 'warning', required: connector } as const;
 }
 
 /** 整机兼容性：直接用前后端共用的规则（src/compat-rules.mjs），五种状态映射到界面的三种颜色 */
