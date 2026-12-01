@@ -3216,6 +3216,1283 @@
         }
       ],
       "unresolved": []
+    },
+    {
+      "id": "codex-targeted-hardware-2026-12-01",
+      "appliedAt": "2026-12-01T09:52:04.992Z",
+      "source": "codex/targeted-hardware-research e5da6ba. 字段证据等级与来源组合见SOURCE_REGISTRY.field_provenance。",
+      "applied": [
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2034255",
+          "category": "PSU",
+          "manufacturer_model": "航嘉重火力AX1100G",
+          "manufacturer_sku": "AX1100G三叉戟",
+          "hardware_revision": null,
+          "field_path": "specs.connectorPowerRating",
+          "old_value": 600,
+          "unit": "W",
+          "source_url": "https://diy.pconline.com.cn/1745/17453048.html",
+          "source_type": "third-party-test",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核已有600W额定值。依据原配标签/原厂图。",
+          "new_value": 600,
+          "previous_value": 600
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2034255",
+          "category": "PSU",
+          "manufacturer_model": "航嘉重火力AX1100G",
+          "manufacturer_sku": "AX1100G三叉戟",
+          "hardware_revision": null,
+          "field_path": "specs.independentPcieCables",
+          "old_value": 2,
+          "unit": null,
+          "source_url": "https://diy.pconline.com.cn/1745/17453048.html",
+          "source_type": "third-party-test",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核传统6+2 GPU线束数量。独立线与插头分别计数。",
+          "new_value": 2,
+          "previous_value": 2
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2034255",
+          "category": "PSU",
+          "manufacturer_model": "航嘉重火力AX1100G",
+          "manufacturer_sku": "AX1100G三叉戟",
+          "hardware_revision": null,
+          "field_path": "specs.pcie8pinConnectors",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://diy.pconline.com.cn/1745/17453048.html",
+          "source_type": "third-party-test",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "传统GPU端6+2合计4头。",
+          "new_value": 4,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2034255",
+          "category": "PSU",
+          "manufacturer_model": "航嘉重火力AX1100G",
+          "manufacturer_sku": "AX1100G三叉戟",
+          "hardware_revision": null,
+          "field_path": "specs.native12vhpwr",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://diy.pconline.com.cn/1745/17453048.html",
+          "source_type": "third-party-test",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "黑色ATX3.0样品随附原生12VHPWR一根，目录MPN一致。现行在售批次需实物核对。",
+          "new_value": true,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2170278",
+          "category": "PSU",
+          "manufacturer_model": "酷冷至尊GX PLATINUM 850",
+          "manufacturer_sku": "MPE-85F1-AFP-C3B0CCN",
+          "hardware_revision": null,
+          "field_path": "specs.connectorPowerRating",
+          "old_value": 600,
+          "unit": "W",
+          "source_url": "https://qiniu.daorankeji.cn/image/mpgmgc20_5i52f61zu1px6a100b35b0dd9.jpg",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核已有600W额定值。依据原配标签/原厂图。",
+          "new_value": 600,
+          "previous_value": 600
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2170278",
+          "category": "PSU",
+          "manufacturer_model": "酷冷至尊GX PLATINUM 850",
+          "manufacturer_sku": "MPE-85F1-AFP-C3B0CCN",
+          "hardware_revision": null,
+          "field_path": "specs.independentPcieCables",
+          "old_value": 3,
+          "unit": null,
+          "source_url": "https://qiniu.daorankeji.cn/image/mpgmgc20_5i52f61zu1px6a100b35b0dd9.jpg",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核传统6+2 GPU线束数量。独立线与插头分别计数。",
+          "new_value": 3,
+          "previous_value": 3
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2170278",
+          "category": "PSU",
+          "manufacturer_model": "酷冷至尊GX PLATINUM 850",
+          "manufacturer_sku": "MPE-85F1-AFP-C3B0CCN",
+          "hardware_revision": null,
+          "field_path": "specs.pcie8pinConnectors",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://qiniu.daorankeji.cn/image/mpgmgc20_5i52f61zu1px6a100b35b0dd9.jpg",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "传统GPU端6+2合计3头。",
+          "new_value": 3,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2170278",
+          "category": "PSU",
+          "manufacturer_model": "酷冷至尊GX PLATINUM 850",
+          "manufacturer_sku": "MPE-85F1-AFP-C3B0CCN",
+          "hardware_revision": null,
+          "field_path": "specs.native12v2x6",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://qiniu.daorankeji.cn/image/mpgmgc20_5i52f61zu1px6a100b35b0dd9.jpg",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "原厂中国版ATX3.1长图展示随附原生12V-2x6一根。适用于目录黑色型号。",
+          "new_value": true,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1440581",
+          "category": "CPU",
+          "manufacturer_model": "AMD Ryzen 9 7950X3D",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.maxPowerWatts",
+          "old_value": 162,
+          "unit": "W",
+          "source_url": "https://skatterbencher.com/2023/02/27/skatterbencher-56-amd-ryzen-9-7950x3d-overclocked-to-5900-mhz/",
+          "source_type": "third-party-test",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核默认PPT上限162W，官方TDP120W。PBO和瞬时实耗另计。",
+          "new_value": 162,
+          "previous_value": 162
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1972642",
+          "category": "GPU",
+          "manufacturer_model": "七彩虹iGame GeForce RTX 4090 D Advanced",
+          "manufacturer_sku": "iGame GeForce RTX 4090 D Advanced",
+          "hardware_revision": null,
+          "field_path": "specs.boardPowerWatts",
+          "old_value": null,
+          "unit": "W",
+          "source_url": "https://www.colorful.cn/Home/GetAttrbuteValue?mid=102&id=74c5acad-07c3-4299-bd75-20e0c9251bf5",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "厂家对精确4090 D Advanced的标称板卡功耗，原导出tdpWatts=450W来自另一口径。保留现有带挡片外形字段。",
+          "new_value": 425,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-c3e3fe8e-8842-4b7f-971e-162ba6902b2f",
+          "category": "GPU",
+          "manufacturer_model": "MSI SHADOW 3X OC GeForce RTX 5080 16GB",
+          "manufacturer_sku": "GeForce RTX 5080 16G SHADOW 3X OC",
+          "hardware_revision": null,
+          "field_path": "specs.powerConnectorPosition",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://asset-us-store.msi.com/image/cache/catalog/Pd_page/VGA/2025/RTX508016GS3XOC/RTX508016GSHADOW3XOC-4-400x400.png",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "原厂多角度图确认插座在与PCIe金手指相对的外侧长边近中部。尺寸/卡壳后缩未推算。",
+          "new_value": "top",
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-9dfeec26-2859-49ab-93bb-db7c92c26e98",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "Asus Z890 ROG MAXIMUS HERO LGA1851 DDR5 ATX",
+          "manufacturer_sku": "ROG MAXIMUS Z890 HERO",
+          "hardware_revision": null,
+          "field_path": "specs.m2Links",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://rog.asus.com/motherboards/rog-maximus/rog-maximus-z890-hero/spec/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "精确插槽拓扑。即便规格可确认，该主板999元价格仍独立失效。",
+          "new_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280,
+                22110
+              ]
+            },
+            {
+              "slot": "M.2_2",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_3",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ],
+              "sharedLanes": [
+                "PCIEX16(G5): M.2_3 或 M.2_4 启用时 x8"
+              ]
+            },
+            {
+              "slot": "M.2_4",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ],
+              "sharedLanes": [
+                "PCIEX16(G5): M.2_3 或 M.2_4 启用时 x8"
+              ]
+            },
+            {
+              "slot": "M.2_5",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_6",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            }
+          ],
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-9dfeec26-2859-49ab-93bb-db7c92c26e98",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "Asus Z890 ROG MAXIMUS HERO LGA1851 DDR5 ATX",
+          "manufacturer_sku": "ROG MAXIMUS Z890 HERO",
+          "hardware_revision": null,
+          "field_path": "specs.fanHeaders",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://rog.asus.com/motherboards/rog-maximus/rog-maximus-z890-hero/spec/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "CPU、CPU_OPT、AIO_PUMP、4×CHA、W_PUMP+；机箱专用4。",
+          "new_value": 8,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-9dfeec26-2859-49ab-93bb-db7c92c26e98",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "Asus Z890 ROG MAXIMUS HERO LGA1851 DDR5 ATX",
+          "manufacturer_sku": "ROG MAXIMUS Z890 HERO",
+          "hardware_revision": null,
+          "field_path": "specs.biosFlashback",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://rog.asus.com/motherboards/rog-maximus/rog-maximus-z890-hero/spec/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "后置BIOS FlashBack按钮，实板当前BIOS版本仍未知。",
+          "new_value": true,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2099261",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "华硕TUF GAMING B760M-PLUS II D5重炮手",
+          "manufacturer_sku": "TUF GAMING B760M-PLUS II",
+          "hardware_revision": null,
+          "field_path": "specs.m2Links",
+          "old_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4
+            },
+            {
+              "slot": "M.2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4
+            },
+            {
+              "slot": "M.2_3",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 2
+            }
+          ],
+          "unit": null,
+          "source_url": "https://www.asus.com/motherboards-components/motherboards/tuf-gaming/tuf-gaming-b760m-plus-ii/techspec/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "沿用原拓扑并补实际允许长度。非D4、非WiFi II。",
+          "new_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_3",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 2,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            }
+          ],
+          "previous_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4
+            },
+            {
+              "slot": "M.2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4
+            },
+            {
+              "slot": "M.2_3",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 2
+            }
+          ]
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2099261",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "华硕TUF GAMING B760M-PLUS II D5重炮手",
+          "manufacturer_sku": "TUF GAMING B760M-PLUS II",
+          "hardware_revision": null,
+          "field_path": "specs.fanHeaders",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.asus.com/motherboards-components/motherboards/tuf-gaming/tuf-gaming-b760m-plus-ii/techspec/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "CPU、CPU_OPT、AIO、3×CHA；机箱专用3。",
+          "new_value": 6,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2164623",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B860M-PLUS S WIFI7 V20",
+          "manufacturer_sku": "BATTLE-AX B860M-PLUS S WIFI7 V20",
+          "hardware_revision": "V20",
+          "field_path": "specs.m2Links",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.colorfulgroup.com/Home/GetAttrbuteValue?mid=84&id=c5dccc0b-3f79-4852-ae71-fa63de554921",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "相同V20型号官网逐槽规格与分销商一致。",
+          "new_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280,
+                22110
+              ]
+            },
+            {
+              "slot": "M.2_3",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280,
+                22110
+              ]
+            }
+          ],
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2164623",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B860M-PLUS S WIFI7 V20",
+          "manufacturer_sku": "BATTLE-AX B860M-PLUS S WIFI7 V20",
+          "hardware_revision": "V20",
+          "field_path": "specs.fanHeaders",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.colorfulgroup.com/Home/GetAttrbuteValue?mid=84&id=c5dccc0b-3f79-4852-ae71-fa63de554921",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "CPU+3系统+泵，JBIOS烧录针不作为USB FlashBack证据。",
+          "new_value": 5,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2164623",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B860M-PLUS S WIFI7 V20",
+          "manufacturer_sku": "BATTLE-AX B860M-PLUS S WIFI7 V20",
+          "hardware_revision": "V20",
+          "field_path": "specs.memoryMaxMTs",
+          "old_value": null,
+          "unit": "MT/s",
+          "source_url": "https://www.colorfulgroup.com/Home/GetAttrbuteValue?mid=84&id=c5dccc0b-3f79-4852-ae71-fa63de554921",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "官方规格6400不标OC、6600及以上均标OC；8800为OC型号上限。CPU/条数仍适用。",
+          "new_value": 6400,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1288908",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "微星B450M MORTAR MAX",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.m2Links",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.msi.com/Motherboard/B450M-MORTAR-MAX/Specification",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "Athlon Vega CPU槽仅x2，M.2 SATA仅M2_1。",
+          "new_value": [
+            {
+              "slot": "M2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 3,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ],
+              "protocols": [
+                "NVME",
+                "SATA"
+              ],
+              "cpuDependentLimits": [
+                {
+                  "cpuPattern": "ATHLON",
+                  "effect": {
+                    "gen": 3,
+                    "lanes": 2
+                  }
+                }
+              ]
+            },
+            {
+              "slot": "M2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 2,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ],
+              "sharedLanes": [
+                "PCI_E4（M2_2占用则禁用）"
+              ]
+            }
+          ],
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1288908",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "微星B450M MORTAR MAX",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.fanHeaders",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.msi.com/Motherboard/B450M-MORTAR-MAX/Specification",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "CPU+3×SYS。",
+          "new_value": 4,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1294115",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "微星X470 GAMING PLUS MAX",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.m2Links",
+          "old_value": [
+            {
+              "slot": "M2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 3,
+              "lanes": 4
+            },
+            {
+              "slot": "M2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 2,
+              "lanes": 4
+            }
+          ],
+          "unit": null,
+          "source_url": "https://www.msi.com/Motherboard/X470-GAMING-PLUS-MAX/Specification",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "纠正基线附注中误把SATA归到M2_1的文字。M2_2才支持SATA。",
+          "new_value": [
+            {
+              "slot": "M2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 3,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280,
+                22110
+              ],
+              "cpuDependentLimits": [
+                {
+                  "cpuPattern": "ATHLON",
+                  "effect": {
+                    "gen": 3,
+                    "lanes": 2
+                  }
+                }
+              ]
+            },
+            {
+              "slot": "M2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 2,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ],
+              "protocols": [
+                "NVME",
+                "SATA"
+              ],
+              "sharedLanes": [
+                "SATA模式禁用SATA1",
+                "NVME模式禁用PCI_E6"
+              ]
+            }
+          ],
+          "previous_value": [
+            {
+              "slot": "M2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 3,
+              "lanes": 4
+            },
+            {
+              "slot": "M2_2",
+              "source": "PCH",
+              "protocol": "NVME",
+              "gen": 2,
+              "lanes": 4
+            }
+          ]
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1294115",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "微星X470 GAMING PLUS MAX",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.fanHeaders",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.msi.com/Motherboard/X470-GAMING-PLUS-MAX/Specification",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "CPU+PUMP+4×SYS。",
+          "new_value": 6,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1294115",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "微星X470 GAMING PLUS MAX",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.biosFlashback",
+          "old_value": true,
+          "unit": null,
+          "source_url": "https://www.msi.com/Motherboard/X470-GAMING-PLUS-MAX/Specification",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核官方后置Flash BIOS Button。",
+          "new_value": true,
+          "previous_value": true
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2143402",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "manufacturer_sku": "BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "hardware_revision": "V14",
+          "field_path": "specs.memoryMaxMTs",
+          "old_value": 4800,
+          "unit": "MT/s",
+          "source_url": "https://www.colorful.cn/Home/GetAttrbuteValue?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核规格表未标OC的最高档。QVL实测组合、CPU拓扑限制和8000 OC见SOURCES。",
+          "new_value": 4800,
+          "previous_value": 4800
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2143402",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "manufacturer_sku": "BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "hardware_revision": "V14",
+          "field_path": "specs.m2Links",
+          "old_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_2",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            }
+          ],
+          "unit": null,
+          "source_url": "https://www.colorful.cn/Home/GetAttrbuteValue?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核两个CPU槽，M.2_1 Gen5/4依CPU，M.2_2 Gen4x4；未见可按CPU型号唯一归纳的厂商禁用表。",
+          "new_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_2",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            }
+          ],
+          "previous_value": [
+            {
+              "slot": "M.2_1",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 5,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2280
+              ]
+            },
+            {
+              "slot": "M.2_2",
+              "source": "CPU",
+              "protocol": "NVME",
+              "gen": 4,
+              "lanes": 4,
+              "lengths": [
+                2242,
+                2260,
+                2280
+              ]
+            }
+          ]
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2143402",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "manufacturer_sku": "BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "hardware_revision": "V14",
+          "field_path": "specs.fanHeaders",
+          "old_value": 5,
+          "unit": null,
+          "source_url": "https://www.colorful.cn/Home/GetAttrbuteValue?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "复核CPU+3系统+泵。",
+          "new_value": 5,
+          "previous_value": 5
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-1948010",
+          "category": "CASE",
+          "manufacturer_model": "先马平头哥M8",
+          "manufacturer_sku": "平头哥M8",
+          "hardware_revision": null,
+          "field_path": "specs.includedFans",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://mall.icw.buaa.edu.cn/SzhtShop/detail/jd/100020184629",
+          "source_type": "retailer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "medium",
+          "verification_status": "verified",
+          "notes": "北航采购平台同款JD单品规格标配0个；不同商家加装套装不适用。",
+          "new_value": 0,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-abd24b5b-e507-4dec-b472-369f9333a401",
+          "category": "CASE",
+          "manufacturer_model": "Corsair FRAME 4000D RS ARGB Modular Mid-Tower PC Case - Black",
+          "manufacturer_sku": "CC-9011296-WW",
+          "hardware_revision": null,
+          "field_path": "specs.includedFans",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.corsair.com/cn/zh/p/pc-cases/cc-9011296-ww/frame-4000d-rs-argb-modular-mid-tower-pc-case-cc-9011296-ww",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "黑色RS ARGB CA目录料号CC-9011296-WW，3个预装前扇。",
+          "new_value": 3,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-abd24b5b-e507-4dec-b472-369f9333a401",
+          "category": "CASE",
+          "manufacturer_model": "Corsair FRAME 4000D RS ARGB Modular Mid-Tower PC Case - Black",
+          "manufacturer_sku": "CC-9011296-WW",
+          "hardware_revision": null,
+          "field_path": "specs.maxPsuLengthMm",
+          "old_value": null,
+          "unit": "mm",
+          "source_url": "https://www.corsair.com/cn/zh/p/pc-cases/cc-9011296-ww/frame-4000d-rs-argb-modular-mid-tower-pc-case-cc-9011296-ww",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "官方电源本体上限220mm。背线空间不可代为GPU 16pin净空。",
+          "new_value": 220,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-e60e38eb-711c-4e44-adb1-4ba3a7f9155c",
+          "category": "CASE",
+          "manufacturer_model": "Thermaltake View 390 Air ATX Mid Tower White with Tempered Glass Side Panel",
+          "manufacturer_sku": "CA-11F-00M6WN-00",
+          "hardware_revision": null,
+          "field_path": "specs.includedFans",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://thermaltake.com/products/view-390-air-snow-mid-tower-chassis",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "Snow零售sku后置2个CT120；厂商热测用10风扇。",
+          "new_value": 2,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-e60e38eb-711c-4e44-adb1-4ba3a7f9155c",
+          "category": "CASE",
+          "manufacturer_model": "Thermaltake View 390 Air ATX Mid Tower White with Tempered Glass Side Panel",
+          "manufacturer_sku": "CA-11F-00M6WN-00",
+          "hardware_revision": null,
+          "field_path": "specs.maxPsuLengthMm",
+          "old_value": null,
+          "unit": "mm",
+          "source_url": "https://file.thermaltake.com/file/qig/View_390_Air_Manual.pdf",
+          "source_type": "datasheet",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "保守值含2.5寸SSD，拆除指定位置SSD可到260mm。线材弯折空间另外核对。",
+          "new_value": 200,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-e60e38eb-711c-4e44-adb1-4ba3a7f9155c",
+          "category": "CASE",
+          "manufacturer_model": "Thermaltake View 390 Air ATX Mid Tower White with Tempered Glass Side Panel",
+          "manufacturer_sku": "CA-11F-00M6WN-00",
+          "hardware_revision": null,
+          "field_path": "specs.frontIntake",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://thermaltake.com/products/view-390-air-snow-mid-tower-chassis",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "前板为穿孔进风，另有侧/底风扇结构。",
+          "new_value": "mesh",
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-c3abcc0f-4acb-45b8-a5f0-361744903be6",
+          "category": "CASE",
+          "manufacturer_model": "Fractal Design Meshify 3 XL Ambience Pro RGB ATX Full Tower White Tempered Glass",
+          "manufacturer_sku": "FD-C-MES3X-05",
+          "hardware_revision": null,
+          "field_path": "specs.gpuCableClearanceMm",
+          "old_value": null,
+          "unit": "mm",
+          "source_url": "https://assets.fractal-design.com/files/uxzbxy2o/production/b88856692511e5475fea5bf34b53a17db36f4ddd.pdf#page=47",
+          "source_type": "datasheet",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "引擎此字段使用卡加线总宽包络。手册图明确188mm含线材，商品页GPU宽189mm时取保守手册值。不是裸露插座到侧板188mm。",
+          "new_value": 188,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-c3abcc0f-4acb-45b8-a5f0-361744903be6",
+          "category": "CASE",
+          "manufacturer_model": "Fractal Design Meshify 3 XL Ambience Pro RGB ATX Full Tower White Tempered Glass",
+          "manufacturer_sku": "FD-C-MES3X-05",
+          "hardware_revision": null,
+          "field_path": "specs.maxPsuLengthMm",
+          "old_value": null,
+          "unit": "mm",
+          "source_url": "https://www.fractal-design.com/products/cases/meshify-series/meshify-3-xl/meshify-3-xl-ambience-pro-rgb-white-tg-clear-tint/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "ATX电源本体限长，线束插接另核。",
+          "new_value": 230,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-c3abcc0f-4acb-45b8-a5f0-361744903be6",
+          "category": "CASE",
+          "manufacturer_model": "Fractal Design Meshify 3 XL Ambience Pro RGB ATX Full Tower White Tempered Glass",
+          "manufacturer_sku": "FD-C-MES3X-05",
+          "hardware_revision": null,
+          "field_path": "specs.includedFans",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.fractal-design.com/products/cases/meshify-series/meshify-3-xl/meshify-3-xl-ambience-pro-rgb-white-tg-clear-tint/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "原厂前置3个Momentum 14。",
+          "new_value": 3,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-c3abcc0f-4acb-45b8-a5f0-361744903be6",
+          "category": "CASE",
+          "manufacturer_model": "Fractal Design Meshify 3 XL Ambience Pro RGB ATX Full Tower White Tempered Glass",
+          "manufacturer_sku": "FD-C-MES3X-05",
+          "hardware_revision": null,
+          "field_path": "specs.frontIntake",
+          "old_value": null,
+          "unit": null,
+          "source_url": "https://www.fractal-design.com/products/cases/meshify-series/meshify-3-xl/meshify-3-xl-ambience-pro-rgb-white-tg-clear-tint/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "精确白色版本网孔前板。",
+          "new_value": "mesh",
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-25d3037c-95bb-4700-9bd3-bce9a0682d62",
+          "category": "CASE",
+          "manufacturer_model": "Phanteks NV9 ATX Full Tower Black with Tempered Glass Side Panel",
+          "manufacturer_sku": "PH-NV923TG_DBK01",
+          "hardware_revision": null,
+          "field_path": "specs.maxGpuHeightMm",
+          "old_value": null,
+          "unit": "mm",
+          "source_url": "https://phanteks.com/product/nv9-black/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "机箱官方GPU width转引擎height口径。不是CPU散热器限高，实际连接器凹陷、线束和合侧板另行核对。",
+          "new_value": 205,
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "buildcores-25d3037c-95bb-4700-9bd3-bce9a0682d62",
+          "category": "CASE",
+          "manufacturer_model": "Phanteks NV9 ATX Full Tower Black with Tempered Glass Side Panel",
+          "manufacturer_sku": "PH-NV923TG_DBK01",
+          "hardware_revision": null,
+          "field_path": "specs.maxPsuLengthMm",
+          "old_value": null,
+          "unit": "mm",
+          "source_url": "https://phanteks.com/product/nv9-black/",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "黑色精确料号电源本体限长。",
+          "new_value": 210,
+          "previous_value": null
+        }
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "codex-targeted-invalidation-2026-12-01",
+      "appliedAt": "2026-12-01T09:52:07.205Z",
+      "source": "targeted-invalidation-2026-12-01（研究方失效提案，base e5da6ba808927c64a0691ca4b6d17f1dc787f160），由 map-invalidation-proposal.mjs 映射",
+      "applied": [
+        {
+          "op": "INVALIDATE",
+          "component_id": "buildcores-9dfeec26-2859-49ab-93bb-db7c92c26e98",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "Asus Z890 ROG MAXIMUS HERO LGA1851 DDR5 ATX",
+          "manufacturer_sku": "ROG MAXIMUS Z890 HERO",
+          "hardware_revision": null,
+          "field_path": "referencePriceCents",
+          "old_value": 99900,
+          "source_url": "https://detail.zol.com.cn/2110/2109726/price.shtml",
+          "source_type": "other",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "low",
+          "verification_status": "conflict",
+          "notes": "ZOL人民币参考价，未对应同款在售商品。当前无法确认同SKU、卖家、库存、货况与结算。不认可999元作为可购买价格。上游zol-2109726同源，需要一起失效或屏蔽回填。（研究方证据等级 C；来源 hero_zol、hero_status、hero_store、hero_jd；提案状态 UNVERIFIED；影响方案 06/balanced、06/plus、07/save、08/plus、09/save、09/plus、10/balanced、10/plus、11/save、11/plus、12/save）",
+          "previous_value": 99900
+        },
+        {
+          "op": "INVALIDATE",
+          "component_id": "buildcores-d0a9a88a-e191-44de-8678-ad32c2d2e4bb",
+          "category": "CPU",
+          "manufacturer_model": "AMD Ryzen 5 5500GT",
+          "manufacturer_sku": "100-100001489BOX",
+          "hardware_revision": null,
+          "field_path": "specs.maxPowerWatts",
+          "old_value": 65,
+          "source_url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5500gt.html",
+          "source_type": "other",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "conflict",
+          "notes": "65W为默认TDP；第三方采用88W PPT设置。无足够证据得出目标SKU未经手动设置的默认PPT，需停用旧最大功耗。（研究方证据等级 A；来源 gt_amd、gt_test；提案状态 UNVERIFIED；影响方案 01/plus）",
+          "previous_value": 65,
+          "alreadyInvalidatedBy": "rule"
+        },
+        {
+          "op": "INVALIDATE",
+          "component_id": "zol-1234727",
+          "category": "CPU",
+          "manufacturer_model": "AMD Athlon 200GE",
+          "manufacturer_sku": null,
+          "hardware_revision": null,
+          "field_path": "specs.maxPowerWatts",
+          "old_value": 47,
+          "source_url": "https://ir.amd.com/news-events/press-releases/detail/850/amd-reimagines-everyday-computing-with-new-zen-based-athlon-desktop-processors-expands-commercial-client-portfolio-with-2nd-generation-ryzen-pro-desktop-processors",
+          "source_type": "other",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "conflict",
+          "notes": "官方35W为TDP；52W为整机实测峰值。47W是目录计算估值，缺SKU默认PPT或封装功耗验证。失效的是最大功耗的已核实资格。（研究方证据等级 A；来源 athlon_amd、athlon_test；提案状态 UNVERIFIED；影响方案 01/save、01/balanced）",
+          "previous_value": 47
+        }
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "cc-v2.2.5-b850m-memory-semantics",
+      "appliedAt": "2026-12-01T09:52:43.272Z",
+      "source": "集成方依据研究方 SOURCE_REGISTRY.b850_memory.board_spec（source_id b850_spec，厂商规格，证据等级 A）录入 2.2.5 新字段；不改动原 memoryMaxMTs",
+      "applied": [
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2143402",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "hardware_revision": "V14",
+          "field_path": "specs.memoryMaxMTsBasis",
+          "new_value": "non-oc",
+          "source_url": "https://www.colorful.cn/Home/GetAttrbuteValue?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "官方规格非 OC 列表最高 4800（memoryMaxMTs 口径为非 OC 标称）；研究方 b850_spec",
+          "previous_value": null
+        },
+        {
+          "op": "UPDATE",
+          "component_id": "zol-2143402",
+          "category": "MOTHERBOARD",
+          "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14",
+          "hardware_revision": "V14",
+          "field_path": "specs.memoryOcMaxMTs",
+          "new_value": 8000,
+          "unit": "MT/s",
+          "source_url": "https://www.colorful.cn/Home/GetAttrbuteValue?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+          "source_type": "manufacturer",
+          "observed_at": "2026-12-01T09:27:39.519Z",
+          "verified_at": "2026-12-01T09:27:39.519Z",
+          "confidence": "high",
+          "verification_status": "verified",
+          "notes": "官方 OC 上限 8000（超频标称，不代表任意组合稳定）；研究方 b850_spec",
+          "previous_value": null
+        }
+      ],
+      "unresolved": []
     }
   ]
 }
