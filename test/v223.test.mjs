@@ -176,6 +176,12 @@ test('08 显卡有效限长：说明与实际扣减一致，不重复扣减', ()
   assert.equal(gpuLengthClearance({ lengthMm: 380 }, { maxGpuLengthMm: 400 }, { frontFans: true }).status, 'UNKNOWN', '扣除风扇后不足：可能顶到');
 });
 
+test('09b 只有原生线材额定时视为有原生 16pin（2.2.4）', () => {
+  const gpu = { boardPowerWatts: 360, powerPins: { pin16: 1 } };
+  assert.equal(gpuPowerCheck(gpu, { pcie8Count: 3, connectorPowerRating: 600 }).status, 'PASS');
+  assert.equal(gpuPowerCheck({ boardPowerWatts: 575, powerPins: { pin16: 1 } }, { pcie8Count: 3, connectorPowerRating: 450 }).status, FAIL);
+});
+
 test('09 电源线材额定缺失：所有功耗等级一致处理', () => {
   for (const watts of [200, 360, 575]) {
     const r = gpuPowerCheck({ boardPowerWatts: watts, powerPins: { pin16: 1 } }, { native16Pin: true, pcie8Count: 6, ratedWatts: 1300 });

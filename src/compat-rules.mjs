@@ -126,7 +126,8 @@ const adapterPins = watts => (watts > 450 ? 4 : watts > 300 ? 3 : 2);
  */
 export function psuConnectors(psu = {}) {
   const explicitNo = psu.native12v2x6 === false && psu.native12vhpwr !== true || psu.native12vhpwr === false && psu.native12v2x6 !== true;
-  const yes = psu.native12v2x6 === true || psu.native12vhpwr === true || psu.pin16Count > 0 || psu.native16Pin === true;
+  // 2.2.4：有原生 16pin 线材额定（connectorPowerRating / native16PinCableWatts）即说明有这根原厂线
+  const yes = psu.native12v2x6 === true || psu.native12vhpwr === true || psu.pin16Count > 0 || psu.native16Pin === true || psu.connectorPowerRating > 0 || psu.native16PinCableWatts > 0;
   const no = !yes && (explicitNo || psu.pin16Count === 0 || psu.native16Pin === false);
   return {
     native16: yes ? true : no ? false : null,
