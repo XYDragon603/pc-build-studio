@@ -71,7 +71,7 @@ writeFileSync(join(outDir, 'candidate-search-traces.json'), JSON.stringify({ gen
 const tail = f => { try { return readFileSync(join(logDir, f), 'utf8'); } catch { return ''; } };
 const count = (text, k) => Number(text.match(new RegExp(`ℹ ${k} (\\d+)`))?.[1] ?? NaN);
 const backend = tail('backend-tests.log');
-const vitest = tail('web-vitest.log').replace(/\[[0-9;]*m/g, '');
+const vitest = tail('web-vitest.log').replace(/\x1b\[[0-9;]*m/g, '');
 const batchSummary = JSON.parse(tail('batch-test.log').trim().split('\n').at(-1));
 const tc = JSON.parse(readFileSync(join(configDir, '测试结果.json'), 'utf8'));
 const batchLines = tail('batch-test.log').split('\n').filter(l => /^[✓✗] \[/.test(l));
