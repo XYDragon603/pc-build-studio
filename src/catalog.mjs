@@ -427,7 +427,15 @@ const isAmdCpu = item => item.category === 'CPU' && /amd|锐龙|ryzen|athlon|速
  * 视为抄录了 TDP，撤销该值；addPowerEstimates 随后按 PPT = TDP × 1.35 估算并标注 estimatedSpecs（估算，不是已验证最大功耗）。
  */
 export function invalidateSpecs(item, patchInvalidations) {
-  const entries = [...(patchInvalidations?.values() ?? [])].filter(e => item.specs?.[e.field] != null || e.value != null);
+  // 价格失效（referencePriceCents）：保留原参考价与历史，标记为可疑，不进入自动推荐；之后 ZOL 回填的任何参考价（即使数值变化）仍按失效处理，
+  // 直到有用户报价或新的核实记录（applyPriceMode 的用户价格不受影响）
+  const priceEntry = [...(patchInvalidations?.values() ?? [])].find(e => e.kind === 'price');
+  if (priceEntry) {
+    const current = item[priceEntry.field] ?? null;
+    item = { ...item, possiblyStale: true, priceInvalidation: { ...priceEntry, currentValue: current, valueChanged: current != null && priceEntry.value != null && current !== priceEntry.value,
+      detail: `参考价 ${current != null ? `¥${current / 100}` : '（无）'} 已被数据补丁 ${priceEntry.patchId} 撤销参考价资格：${priceEntry.reason}${current != null && priceEntry.value != null && current !== priceEntry.value ? `（失效时为 ¥${priceEntry.value / 100}，上游已变为 ¥${current / 100}，仍需重新核实）` : ''}` } };
+  }
+  const entries = [...(patchInvalidations?.values() ?? [])].filter(e => e.kind !== 'price' && (item.specs?.[e.field] != null || e.value != null));
   const s = item.specs ?? {};
   const corrected = item.specCorrection?.specs?.maxPowerWatts != null || item.fieldProvenance?.some(p => p.field === 'maxPowerWatts');
   if (isAmdCpu(item) && s.maxPowerWatts > 0 && s.maxPowerWatts === s.tdpWatts && !corrected && !entries.some(e => e.field === 'maxPowerWatts')) {

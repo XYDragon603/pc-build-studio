@@ -383,3 +383,39 @@ test('10 完整往返：生成方案 → 保存 → 导出 → 导入 → 重新
   assert.equal((await b('/builds/backup', 'POST', { ...exported, format: '2' })).status, 400);
   assert.equal((await b('/builds/backup', 'POST', { ...exported, kind: 'unknown' })).status, 400);
 });
+
+// ---------- 集成：价格字段 INVALIDATE、已被规则撤销的值、布尔字段校验 ----------
+test('11 价格 INVALIDATE：保留原参考价与历史，标为可疑不进推荐；上游回填新值仍需重新核实；用户报价不受影响', () => {
+  const [hero] = boards();
+  const record = { op: 'INVALIDATE', component_id: hero.id, category: 'MOTHERBOARD', field_path: 'referencePriceCents', old_value: 99900, source_url: 'https://detail.zol.com.cn/2110/2109726/price.shtml', notes: 'ZOL 参考价未对应同款在售商品' };
+  assert.deepEqual(validateRecord(record), []);
+  assert.ok(validateRecord({ ...record, op: 'UPDATE', new_value: 459900 }).some(e => /只能用 INVALIDATE/.test(e)), '价格不能用 UPDATE 写入');
+  const dir = tmp('pc225-price-inv-');
+  try {
+    const overlayPath = join(dir, 'overlay.json');
+    assert.equal(applyPatch({ id: 'price-inv', records: [{ ...record, old_value: 12300 }] }, { catalogItems: [hero], overlayPath, dryRun: true }).conflicts.length, 1, '旧值不符 → 冲突');
+    assert.equal(applyPatch({ id: 'price-inv', records: [record] }, { catalogItems: [hero], overlayPath }).applied.length, 1);
+    const inv = overlayView(loadOverlay(overlayPath)).invalidated.get(hero.id);
+    const after = invalidateSpecs({ ...hero, possiblyStale: false }, inv);
+    assert.equal(after.referencePriceCents, 99900, '原参考价保留');
+    assert.equal(after.possiblyStale, true);
+    assert.equal(priceEvidence(after).level, 'suspect');
+    assert.equal(priceEvidence(after).anomaly.reason, 'invalidated');
+    const refilled = invalidateSpecs({ ...hero, referencePriceCents: 109900, estimatedPriceCents: 109900 }, inv);
+    assert.equal(refilled.possiblyStale, true, 'ZOL 回填新值仍按失效处理，需重新核实');
+    assert.equal(refilled.priceInvalidation.valueChanged, true);
+    const userPriced = applyPriceMode([after], [{ componentId: hero.id, priceCents: 459900, shippingCents: 0, priceType: 'manual', observedAt: '2026-12-01T00:00:00.000Z', condition: 'new', stockStatus: 'in_stock', confidence: 'medium', sourceUrl: 'https://item.jd.com/1.html' }], { mode: 'manual' })[0];
+    assert.equal(userPriced.possiblyStale, false); assert.equal(userPriced.priceEvidence.level, 'user_quote');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('12 INVALIDATE 与内置规则一致时可导入（由补丁记录来源）；布尔字段不按数值校验', () => {
+  const apu = invalidateSpecs({ id: 'cpu-x', category: 'CPU', name: 'AMD Ryzen 5 5500GT', manufacturer: 'AMD', specs: { tdpWatts: 65, maxPowerWatts: 65 } });
+  const runtime = { ...apu, specs: { ...apu.specs, maxPowerWatts: 88 }, estimatedSpecs: ['maxPowerWatts'] };
+  const record = { op: 'INVALIDATE', component_id: 'cpu-x', category: 'CPU', field_path: 'specs.maxPowerWatts', old_value: 65, source_url: 'https://www.amd.com/x', notes: '65W 为默认 TDP' };
+  const r = applyPatch({ id: 'inv-rule', records: [record] }, { catalogItems: [runtime], overlayPath: join(tmpdir(), 'unused-overlay.json'), dryRun: true });
+  assert.equal(r.applied.length, 1); assert.equal(r.applied[0].alreadyInvalidatedBy, 'rule');
+  assert.equal(applyPatch({ id: 'inv-rule2', records: [{ ...record, old_value: 70 }] }, { catalogItems: [runtime], overlayPath: join(tmpdir(), 'unused-overlay.json'), dryRun: true }).conflicts.length, 1);
+  assert.deepEqual(validateRecord({ op: 'UPDATE', component_id: 'case-1', category: 'CASE', field_path: 'specs.gpuLengthIncludesFrontFans', new_value: true, source_url: 'https://example.com/case' }), []);
+  assert.ok(validateRecord({ op: 'UPDATE', component_id: 'case-1', category: 'CASE', field_path: 'specs.gpuLengthIncludesFrontFans', new_value: 3, source_url: 'https://example.com/case' }).length > 0);
+});

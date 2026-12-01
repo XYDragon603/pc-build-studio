@@ -284,6 +284,7 @@ HARDWARE_DETAIL_FIELDS.push('pcieGeneration', 'fanMounts', 'psuWidthMm', 'psuHei
   'manufacturerModel', 'manufacturerSku', 'hardwareRevision', 'electricalStandard', 'native12vhpwr', 'native12v2x6', 'connectorPowerRating',
   'pcie8pinConnectors', 'independentPcieCables', 'cableSource', 'adapterIncluded', 'heatPipes', 'radiatorThicknessMm', 'bitsPerCell',
   'powerConnectorPosition', 'gpuLengthIncludesFrontFans', 'topRadiatorClearanceMm');
+const BOOLEAN_DETAIL_FIELDS = new Set(['stockCoolerIncluded', 'psuAtxBracketIncluded', 'supportsPsuAtxAdapter', 'biosFlashback', 'native12vhpwr', 'native12v2x6', 'adapterIncluded', 'gpuLengthIncludesFrontFans']);
 export function hardwareDetails(input) {
   const out = {};
   for (const key of HARDWARE_DETAIL_FIELDS) if (input[key] !== undefined) {
@@ -291,7 +292,8 @@ export function hardwareDetails(input) {
     const encoded = JSON.stringify(value);
     if (encoded.length > 16000) throw new Error(`${key} 超过数据大小上限`);
     if (typeof value === 'number' && (!Number.isFinite(value) || value < 0 || value > 1000000)) throw new Error(`${key} 数值无效`);
-    if (key !== 'fanSizesMm' && /Watts$|Mm$|Slots$|Fans$|Cents$|MTs$|slotWidth/.test(key) && typeof value !== 'number') throw new Error(`${key} 必须是数值`);
+    // 2.2.5：布尔字段（如 gpuLengthIncludesFrontFans）名称虽以 Fans 结尾，不按数值校验
+    if (key !== 'fanSizesMm' && !BOOLEAN_DETAIL_FIELDS.has(key) && /Watts$|Mm$|Slots$|Fans$|Cents$|MTs$|slotWidth/.test(key) && typeof value !== 'number') throw new Error(`${key} 必须是数值`);
     if (key.endsWith('Cents') && !Number.isSafeInteger(value)) throw new Error(`${key} 必须为整数分`);
     if (['stockCoolerIncluded', 'psuAtxBracketIncluded', 'supportsPsuAtxAdapter', 'biosFlashback'].includes(key) && typeof value !== 'boolean') throw new Error(`${key} 必须为布尔值`);
     if (key === 'rebarSupport' && typeof value !== 'boolean' && value !== 'bios-update') throw new Error('rebarSupport 必须为布尔值或 bios-update');

@@ -117,13 +117,16 @@ export function priceEvidence(item) {
     priceKind = 'estimate'; priceSourceType = 'derived'; notes.push(`按 ${item.estimateBasis}（${item.estimateSamples ?? '?'} 个样本）估算，不是该型号的报价`);
   }
   // 异常判断针对目录参考价；用户自己录入的价格不沿用目录价的异常标记
-  const suspect = !record && Boolean(item.possiblyStale || item.priceAnomaly);
-  if (suspect) notes.push(item.priceAnomaly?.detail ?? '同规格中明显偏低，可能是旧价或错误条目');
+  const suspect = !record && Boolean(item.possiblyStale || item.priceAnomaly || item.priceInvalidation);
+  if (suspect && item.priceInvalidation) notes.push(item.priceInvalidation.detail);
+  if (suspect && item.priceAnomaly) notes.push(item.priceAnomaly.detail);
+  if (suspect && !item.priceInvalidation && !item.priceAnomaly) notes.push('同规格中明显偏低，可能是旧价或错误条目');
   return {
     level: suspect ? 'suspect' : priceKind, priceKind, suspect,
     specSourceUrl, priceSourceUrl, priceSourceType,
     observedAt, quotedAt,
-    anomaly: record ? null : item.priceAnomaly ?? (item.possiblyStale ? { reason: 'stale-reference' } : null),
+    anomaly: record ? null : item.priceInvalidation ? { reason: 'invalidated', patchId: item.priceInvalidation.patchId, invalidatedValue: item.priceInvalidation.value, currentValue: item.priceInvalidation.currentValue, sourceUrl: item.priceInvalidation.sourceUrl }
+      : item.priceAnomaly ?? (item.possiblyStale ? { reason: 'stale-reference' } : null),
     notes,
   };
 }

@@ -29,7 +29,10 @@ const BASE_SPEC_FIELDS = ['socket', 'chipset', 'memoryType', 'formFactor', 'rate
 export const PATCHABLE_FIELDS = new Set([...BASE_SPEC_FIELDS, ...HARDWARE_DETAIL_FIELDS]);
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const fieldOf = path => (String(path ?? '').startsWith('specs.') ? path.slice(6) : null);
+// 2.2.5：价格字段（条目顶层）只能用 INVALIDATE 撤销（停用该来源的参考价资格，保留原值与历史）；新价格走价格记录，不走规格补丁
+export const PRICE_FIELDS = ['referencePriceCents'];
+const fieldOf = path => (String(path ?? '').startsWith('specs.') ? path.slice(6) : PRICE_FIELDS.includes(path) ? path : null);
+const isPriceField = field => PRICE_FIELDS.includes(field);
 
 /** 校验一条记录；返回错误列表（空表示通过） */
 export function validateRecord(r) {
@@ -38,7 +41,8 @@ export function validateRecord(r) {
   if (!CATEGORIES.includes(r.category)) errors.push('category 无效');
   if (!r.component_id && !r.manufacturer_model) errors.push('component_id 为空时必须给出 manufacturer_model');
   const field = fieldOf(r.field_path);
-  if (!field) errors.push('field_path 必须形如 specs.<字段>');
+  if (!field) errors.push('field_path 必须形如 specs.<字段>（价格字段只支持 referencePriceCents）');
+  else if (isPriceField(field)) { if (r.op !== 'INVALIDATE') errors.push('价格字段只能用 INVALIDATE 撤销'); }
   else if (!PATCHABLE_FIELDS.has(field)) errors.push(`不支持的字段 ${field}`);
   if (r.op === 'INVALIDATE') {
     if (r.new_value != null) errors.push('INVALIDATE 记录不能写 new_value（需要新值请另加 UPDATE）');
@@ -78,7 +82,7 @@ export function overlayView(overlay) {
         const u = updates.get(r.component_id);
         if (u && field in u) { const { [field]: _drop, ...rest } = u; updates.set(r.component_id, rest); }
         if (!invalidated.has(r.component_id)) invalidated.set(r.component_id, new Map());
-        invalidated.get(r.component_id).set(field, { field, value: r.previous_value ?? r.old_value ?? null, reason: r.notes, sourceUrl: r.source_url, patchId: p.id, invalidatedAt: r.verified_at ?? p.appliedAt ?? null });
+        invalidated.get(r.component_id).set(field, { field, kind: isPriceField(field) ? 'price' : 'spec', value: r.previous_value ?? r.old_value ?? null, reason: r.notes, sourceUrl: r.source_url, patchId: p.id, invalidatedAt: r.verified_at ?? p.appliedAt ?? null });
       }
       if (r.op === 'ADD') {
         const id = r.component_id;
@@ -124,7 +128,10 @@ export function applyPatch(patch, { catalogItems, overlayPath, dryRun = false, n
       if (target.category !== r.category) { result.conflicts.push({ index, record: r, reason: `类别不一致：目录为 ${target.category}` }); continue; }
       if (!revisionOk(r, target)) { result.conflicts.push({ index, record: r, reason: `硬件版本 ${r.hardware_revision} 无法在目录条目“${target.name}”中确认，不合并` }); continue; }
       const key = `${target.id}|${field}`;
-      const current = pending.has(key) ? pending.get(key) : (view.updates.get(target.id)?.[field] ?? target.specs?.[field]);
+      const current = pending.has(key) ? pending.get(key) : isPriceField(field) ? target[field] : (view.updates.get(target.id)?.[field] ?? target.specs?.[field]);
+      // 2.2.5：INVALIDATE 的旧值已被内置规则撤销（invalidatedSpecs 记录同一值）时，视为同一结论，由补丁记录来源（运行时补丁记录优先于内置规则）
+      const alreadyInvalidated = r.op === 'INVALIDATE' && (target.invalidatedSpecs ?? []).some(e => e.field === field && same(e.value, r.old_value));
+      if (alreadyInvalidated) { pending.set(key, null); result.applied.push({ ...r, component_id: target.id, previous_value: r.old_value, alreadyInvalidatedBy: 'rule' }); continue; }
       if (r.old_value !== undefined && !same(r.old_value, current)) { result.conflicts.push({ index, record: r, reason: `old_value 与当前值不一致（当前 ${JSON.stringify(current ?? null)}）` }); continue; }
       if (r.op === 'INVALIDATE' && current == null) { result.conflicts.push({ index, record: r, reason: '该字段当前没有值，无需撤销' }); continue; }
       pending.set(key, r.op === 'INVALIDATE' ? null : r.new_value);
