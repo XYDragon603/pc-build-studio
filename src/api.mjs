@@ -15,6 +15,7 @@ import { STRATEGIES } from './recommendation-strategy.mjs';
 import { dataQualityReport } from './data-quality.mjs';
 import { applyPriceMode, parseCsv, PriceStore, toCsv } from './prices.mjs';
 import { readFile } from 'node:fs/promises';
+import { APP_VERSION, COMPATIBILITY_VERSION, ENGINE_VERSION, BACKUP_FORMAT, catalogSnapshot, catalogSourceFiles, gitInfo, sourceStamp, webBuildInfo } from './version.mjs';
 import { extname, join, normalize, sep } from 'node:path';
 
 const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -113,9 +114,30 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
   provider = new BraveSearch(), inspect, jdUnion = new JdUnion({ directory }), onError = console.error } = {}) {
   const store = new LocalStore(directory);
   const builds = new BuildRepository(store);
+  // 2.2.5：目录数据源（ZOL / BuildCores 目录、补丁覆盖层、修正文件等）变化后自动重新构建目录，不需要重启程序；
+  // 快照 ID 按文件内容计算（与修改时间无关），随推荐结果、健康检查和备份元数据一起返回。
+  const sources = catalogSourceFiles(catalogDirectory === null ? null : catalogDirectory ?? '.runtime');
   let catalog = createCatalog(catalogDirectory);
+  let catalogStamp = sourceStamp(sources);
+  let catalogLoadedAt = new Date().toISOString();
+  let catalogReloads = 0;
+  let snapshotCache = null;
+  const startedAt = new Date().toISOString();
+  const git = gitInfo();
   const prices = new PriceStore(store);
   let knownIds = null;
+  const refreshCatalog = () => {
+    const stamp = sourceStamp(sources);
+    if (stamp === catalogStamp) return;
+    catalog = createCatalog(catalogDirectory);
+    catalogStamp = stamp; catalogLoadedAt = new Date().toISOString(); catalogReloads++; knownIds = null; snapshotCache = null;
+  };
+  const snapshot = () => (snapshotCache ??= catalogSnapshot(sources));
+  const runtimeInfo = () => ({ appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, backupFormat: BACKUP_FORMAT,
+    git, startedAt, node: process.version, cwd: process.cwd(),
+    storeDirectory: store.directory, catalogDirectory: catalogDirectory === null ? null : catalogDirectory ?? '.runtime',
+    catalog: { snapshotId: snapshot().snapshotId, loadedAt: catalogLoadedAt, reloads: catalogReloads, itemCount: catalog.all().length, files: snapshot().files, patches: snapshot().patches },
+    web: webBuildInfo(staticDir) });
   const catalogIds = () => (knownIds ??= new Set(catalog.all().map(item => item.id)));
   /** 按价格模式取自动配置用的配件（先套用户价格，再筛可靠价格） */
   const planItems = async options => applyPriceMode(catalog.all(), options.mode === 'manual' ? await prices.list() : [], options).filter(forPlans);
@@ -135,6 +157,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
       if (!request.url?.startsWith('/') || request.url.startsWith('//')) throw invalid('请求路径无效');
       const url = new URL(request.url, 'http://localhost');
       const { pathname } = url;
+      if (pathname.startsWith('/api/')) refreshCatalog();
       const method = request.method;
       const singleBuild = buildPath.exec(pathname);
       const singleProduct = catalogPath.exec(pathname);
@@ -168,6 +191,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
           return current.overrides;
         });
         catalog = createCatalog(catalogDirectory, updatedOverrides);
+        catalogStamp = sourceStamp(sources); catalogLoadedAt = new Date().toISOString(); knownIds = null; snapshotCache = null;
         return json(response, 200, catalog.get(specProduct[1]));
       }
       if (pathname === '/api/v1/catalog/quality-report' && method === 'GET') return json(response, 200, dataQualityReport(applyPriceMode(catalog.all(), await prices.list(), { mode: 'manual' })));
@@ -183,7 +207,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
       if (pathname === '/api/v1/health' && method === 'GET') {
         const liveConfigured = Boolean(provider.apiKey?.trim());
         return json(response, 200, { status: 'ok', apiVersion: 'v1', currency: 'CNY',
-          quotes: { liveConfigured, modes: ['replay', 'live'], categories: ['CPU', 'GPU'], jdUnionConfigured: jdUnion.configured } });
+          quotes: { liveConfigured, modes: ['replay', 'live'], categories: ['CPU', 'GPU'], jdUnionConfigured: jdUnion.configured }, runtime: runtimeInfo() });
       }
       if (pathname === '/api/v1/slot-types' && method === 'GET') return json(response, 200, { items: slotTypes });
       if (pathname === '/api/v1/catalog' && method === 'GET') {
@@ -243,7 +267,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         response.writeHead(204).end();
         return;
       }
-      if (pathname === '/api/v1/builds/backup' && method === 'GET') return json(response, 200, await builds.backup());
+      if (pathname === '/api/v1/builds/backup' && method === 'GET') return json(response, 200, await builds.backup({ catalogSnapshotId: snapshot().snapshotId }));
       if (pathname === '/api/v1/builds/backup' && method === 'POST') {
         return json(response, 200, await builds.restore(await readJson(request, 16 * 1024 ** 2)));
       }
@@ -283,7 +307,11 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         let workload;
         try { workload = validateWorkload(workloadInput, scenarios.find(s => s !== 'quiet') ?? 'office'); } catch (error) { throw invalid(error.message); }
         const { plans, meta } = recommendPlansWithMeta(items, { budgetCents, scenarios, maxOverPercent, locked: parseLocked(locked), workload, peripherals, strategy, allowUsed: options.allowUsed, allowModified, accessoryPricing });
-        meta.catalogFilter = { initialCount: pricedCatalog.length, eligibleCount: items.length, reasons: { globalMarket: pricedCatalog.filter(i => i.market !== 'cn').length, suspectPrice: pricedCatalog.filter(i => i.possiblyStale).length, workstation: pricedCatalog.filter(i => i.workstation).length, broadEstimate: pricedCatalog.filter(i => ['class-median', 'series-low'].includes(i.estimateBasis)).length }, excluded: pricedCatalog.filter(i => ['CPU', 'GPU'].includes(i.category) && i.market === 'cn' && !forPlans(i)).map(i => ({ id: i.id, name: i.name, priceCents: i.estimatedPriceCents ?? null, priceSource: i.sourceUrl, reason: i.possiblyStale ? 'suspect-price' : i.workstation ? 'workstation' : 'broad-estimate' })) };
+        // 2.2.5：排除清单覆盖全部类别的可疑价格（原来只列 CPU / 显卡）；价格来源与规格来源分开列出
+        meta.catalogFilter = { initialCount: pricedCatalog.length, eligibleCount: items.length, reasons: { globalMarket: pricedCatalog.filter(i => i.market !== 'cn').length, suspectPrice: pricedCatalog.filter(i => i.possiblyStale).length, workstation: pricedCatalog.filter(i => i.workstation).length, broadEstimate: pricedCatalog.filter(i => ['class-median', 'series-low'].includes(i.estimateBasis)).length },
+          excluded: pricedCatalog.filter(i => i.market === 'cn' && !forPlans(i) && (['CPU', 'GPU'].includes(i.category) || i.possiblyStale)).map(i => ({ id: i.id, name: i.name, category: i.category, priceCents: i.estimatedPriceCents ?? null, priceSourceUrl: i.priceEvidence?.priceSourceUrl ?? null, specSourceUrl: i.sourceUrl ?? null, priceEvidenceLevel: i.priceEvidence?.level ?? null, anomaly: i.priceAnomaly ?? null, reason: i.possiblyStale ? 'suspect-price' : i.workstation ? 'workstation' : 'broad-estimate' })) };
+        meta.runtime = { appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: snapshot().snapshotId, catalogLoadedAt, gitCommit: git?.commit ?? null };
+        for (const plan of plans) if (plan.diagnostics) Object.assign(plan.diagnostics, { appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: meta.runtime.catalogSnapshotId });
         const priceMeta = { mode: options.mode, allowUsed: options.allowUsed, userPriced: items.filter(item => item.priceSource === 'user').length };
         return json(response, 200, { plans, priceMeta, meta });
       }

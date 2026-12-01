@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { flagPriceAnomalies, priceEvidence } from './price-evidence.mjs';
 import { fileURLToPath } from 'node:url';
 import { loadOverlay, overlayView } from './data-patches.mjs';
 import { join } from 'node:path';
@@ -419,6 +420,25 @@ function addPowerEstimates(items) {
   });
 }
 
+const isAmdCpu = item => item.category === 'CPU' && /amd|锐龙|ryzen|athlon|速龙/i.test(`${item.manufacturer ?? ''} ${item.name}`);
+/**
+ * 撤销已被否定的规格（2.2.5）：字段从 specs 删除，旧值、原因与来源记入 invalidatedSpecs，不再参与兼容 / 功耗计算，也不展示为规格值。
+ * 内置规则 amd-tdp-not-ppt：AMD 桌面 CPU 的 TDP 不是封装功耗上限（PPT）。maxPowerWatts 与 tdpWatts 相同且没有厂商修正来源时，
+ * 视为抄录了 TDP，撤销该值；addPowerEstimates 随后按 PPT = TDP × 1.35 估算并标注 estimatedSpecs（估算，不是已验证最大功耗）。
+ */
+export function invalidateSpecs(item, patchInvalidations) {
+  const entries = [...(patchInvalidations?.values() ?? [])].filter(e => item.specs?.[e.field] != null || e.value != null);
+  const s = item.specs ?? {};
+  const corrected = item.specCorrection?.specs?.maxPowerWatts != null || item.fieldProvenance?.some(p => p.field === 'maxPowerWatts');
+  if (isAmdCpu(item) && s.maxPowerWatts > 0 && s.maxPowerWatts === s.tdpWatts && !corrected && !entries.some(e => e.field === 'maxPowerWatts')) {
+    entries.push({ field: 'maxPowerWatts', value: s.maxPowerWatts, rule: 'amd-tdp-not-ppt', reason: `最大功耗 ${s.maxPowerWatts}W 与 TDP 相同：AMD 桌面 CPU 的 TDP 不是封装功耗上限（PPT），该值不能作为已验证最大功耗；改用 PPT 规则估算（TDP × 1.35），并标注为估算`, sourceUrl: item.datasetUrl ?? item.sourceUrl ?? null });
+  }
+  if (!entries.length) return item;
+  const specs = { ...s };
+  for (const e of entries) { if (e.value == null) e.value = specs[e.field] ?? null; delete specs[e.field]; }
+  return { ...item, specs, invalidatedSpecs: [...(item.invalidatedSpecs ?? []), ...entries] };
+}
+
 /** 装不到台式机上的条目：笔记本 CPU（H / HK / HX / U / P 等后缀）、手机 / 嵌入式存储（UFS、eMMC） */
 export function notForDesktop(item) {
   const name = String(item.name ?? '').normalize('NFKC');
@@ -556,18 +576,22 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
   const imported = readImported(directory);
   const zol = readImported(directory, 'zol-catalog.json');
   const performance = loadPerformance(directory);
-  const items = addImages(addTrends(addPriceConfidence(addClassEstimates(addEstimates(addPowerEstimates(addZol(mergeCatalog(imported.items), zol.items)
+  const items = addImages(addTrends(addPriceConfidence(flagPriceAnomalies(addClassEstimates(addEstimates(addPowerEstimates(addZol(mergeCatalog(imported.items), zol.items)
     // 从参数表补全接口数量、尺寸、12V 输出等字段（只补缺的，不覆盖）
     .map(item => correctHardware({ ...item, specs: enrichSpecs(item) }, overrides))
     // 2.2.3：数据补丁覆盖层（data/hardware-patches.json，由 scripts/import-data-patch.mjs 写入，可回滚）在内置修正之后应用
     .map(item => (patchView.updates.has(item.id) ? { ...item, specs: { ...item.specs, ...patchView.updates.get(item.id) }, dataPatched: true } : item))
+    // 2.2.5：INVALIDATE 补丁撤销已被否定的规格；内置规则撤销“AMD 最大功耗 = TDP”的抄录值（之后由 addPowerEstimates 按 PPT 规则估算并标注）
+    .map(item => invalidateSpecs(item, patchView.invalidated.get(item.id)))
     .concat(patchView.added.map(item => ({ aliases: [], partNumbers: [], ...item })))
     .filter(item => !notForDesktop(item))
-    .map(item => item.category === 'CPU' && WORKSTATION_CPU.test(item.name) ? { ...item, workstation: true } : item))))), readPriceHistory(directory))
+    .map(item => item.category === 'CPU' && WORKSTATION_CPU.test(item.name) ? { ...item, workstation: true } : item)))))), readPriceHistory(directory))
     .map(item => {
       const status = productStatus(item);
       return {
         ...performance.attach(item),
+        // 2.2.5：价格证据（规格来源与报价来源分开、证据等级、异常标记）
+        priceEvidence: priceEvidence(item),
         market: item.dataSource === 'patch' ? 'unverified' : item.dataSource === 'zol' || item.zolId || verifiedIds.has(item.id) ? 'cn' : 'global',
         // 商品状态（new / used / refurbished / modified / engineering_sample / unknown），默认推荐只用 new
         productStatus: status.status, productStatusReason: status.reason,

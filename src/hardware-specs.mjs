@@ -46,31 +46,61 @@ export function stockCooler(item) {
   return specs.stockCoolerIncluded === true && /盒装|boxed/i.test(specs.packaging ?? '') && (!item?.priceRecord || Boolean(sku));
 }
 
+/**
+ * 主板内存频率的四种依据分开（2.2.5）：
+ *   standardMTs  主板标称的非超频（JEDEC / 非 OC）最高频率——在此以内属于规格内运行
+ *   ocMaxMTs     主板标称的超频上限（如“DDR5 8000+(OC)”）——只说明主板设计目标，不代表任何内存组合都能稳定运行
+ *   qvl          主板 QVL 验证过的料号 / 条数 / Rank / 频率组合——只证明列出的组合
+ * 旧数据只有 memoryMaxMTs（2.2.4 补丁说明其口径为“最高非 OC 频率”）。口径未标注时：QVL 有更高频率记录，说明它不是绝对上限，按非 OC 标称处理；
+ * 否则保持原意（主板上限）。不把 4800 当作绝对上限，也不把 8000 OC 当作可稳定运行的频率。
+ */
+export function boardMemoryProfile(board = {}) {
+  const qvlMax = Math.max(0, ...(board.memoryQvl ?? []).map(e => e.speedMTs ?? 0)) || null;
+  const basis = board.memoryMaxMTsBasis ?? (board.memoryMaxMTs && qvlMax > board.memoryMaxMTs ? 'non-oc-inferred-from-qvl' : board.memoryMaxMTs ? 'unspecified' : null);
+  const standardMTs = basis === 'oc' ? null : board.memoryMaxMTs ?? null;
+  const ocMaxMTs = board.memoryOcMaxMTs ?? (basis === 'oc' ? board.memoryMaxMTs : null);
+  return { standardMTs, ocMaxMTs, qvlMaxMTs: qvlMax, basis, absolute: basis === 'unspecified' };
+}
+
 export function memorySpeedCheck(cpu, board, ram, sku) {
   // 按内存类型取 CPU 官方上限（Intel 12–14 代同时支持 DDR4-3200 与 DDR5-4800/5600）
   const published = cpu?.cpuMemoryMaxMTsByType?.[String(ram?.memoryType ?? '').toUpperCase()] ?? cpu?.cpuMemoryMaxMTs;
   const dimmLimit = cpu?.cpuMemoryByModules?.[ram.modules] ?? published;
   const rankLimit = cpu?.cpuMemoryByModules?.[`${ram.modules}x${ram.rank}R`];
-  const limit = Math.min(dimmLimit ?? Infinity, rankLimit ?? Infinity, board.memoryMaxMTs ?? Infinity);
+  const cpuLimit = Math.min(dimmLimit ?? Infinity, rankLimit ?? Infinity);
+  const bp = boardMemoryProfile(board);
+  const limit = Math.min(cpuLimit, bp.standardMTs ?? Infinity);
   const target = ram.speedMTs;
   const qvl = sku && board.memoryQvl?.find(entry => entry.sku === sku && entry.modules === ram.modules &&
     entry.rank === ram.rank && entry.speedMTs >= target);
+  // 同条数的 QVL 记录（不同料号）：只说明主板在该频率有验证过的组合，不证明本内存
+  const qvlSameModules = board.memoryQvl?.filter(e => e.modules === ram.modules && e.speedMTs >= target) ?? [];
   if (!target) return null;
-  // 2.2.2：分开报告四类依据：CPU 官方规格、主板上限、内存 JEDEC 配置、组合稳定性（QVL / 实测）
-  const factors = { cpuSpec: published ? `CPU 官方最高 ${published} MT/s` : 'CPU 内存规格未知', boardSpec: board.memoryMaxMTs ? `主板上限 ${board.memoryMaxMTs} MT/s` : '主板内存上限未录入',
+  // 2.2.2：分开报告依据：CPU 官方规格、主板非 OC 标称、主板 OC 上限、QVL、内存 JEDEC 配置、组合稳定性
+  const boardSpec = bp.standardMTs ? `主板非 OC 标称 ${bp.standardMTs} MT/s${bp.basis === 'non-oc-inferred-from-qvl' ? '（QVL 有更高频率记录，非绝对上限）' : bp.basis === 'unspecified' ? '（口径未标注）' : ''}` : '主板非 OC 频率未录入';
+  const factors = { cpuSpec: published ? `CPU 官方最高 ${published} MT/s${Number.isFinite(cpuLimit) && cpuLimit !== published ? `（${ram.modules} 条${ram.rank ? ` ${ram.rank}R` : ''} 时 ${cpuLimit} MT/s）` : ''}` : 'CPU 内存规格未知', boardSpec,
+    boardOc: bp.ocMaxMTs ? `主板 OC 标称最高 ${bp.ocMaxMTs} MT/s（超频，不保证）` : '主板 OC 上限未录入',
+    qvl: bp.qvlMaxMTs ? `QVL 记录最高 ${bp.qvlMaxMTs} MT/s（只证明列出的料号组合）` : 'QVL 未录入',
     jedec: ram.jedecMTs ? `JEDEC ${ram.jedecMTs} MT/s` : '内存 JEDEC 配置未知（标称值可能是 XMP / EXPO）', stability: qvl ? '主板 QVL 列有此料号' : '组合稳定性未验证（无 QVL / 实测）' };
+  const profile = { cpuControllerMTs: Number.isFinite(cpuLimit) ? cpuLimit : null, boardStandardMTs: bp.standardMTs, boardOcMaxMTs: bp.ocMaxMTs, qvlMaxMTs: bp.qvlMaxMTs, boardBasis: bp.basis,
+    guaranteedMTs: Number.isFinite(limit) ? limit : null, targetMTs: target, overclock: Number.isFinite(limit) && target > limit };
   const why = `［${Object.values(factors).join('；')}］`;
-  if (target > limit) return { status: 'CONDITIONAL', factors, detail: `标称 ${target} MT/s，高于已知上限 ${limit} MT/s：按 ${limit} MT/s 或 JEDEC 频率运行；标称频率属于超频，需核对 QVL 并验证稳定性。${why}` };
-  if (published && board.memoryMaxMTs && qvl && ram.jedecMTs >= target) return { status: 'PASS', factors, detail: `该料号、条数和 Rank 有主板 QVL，${target} MT/s 在已知范围内。` };
-  if (ram.jedecMTs && ram.jedecMTs < target) return { status: 'CONDITIONAL', factors, detail: `JEDEC ${ram.jedecMTs} MT/s。标称 ${target} MT/s 需核对 XMP/EXPO、主板 QVL 和稳定性。${why}` };
+  if (target > limit) {
+    const which = target > cpuLimit ? `CPU 内存控制器规格 ${cpuLimit} MT/s` : `主板非 OC 标称 ${bp.standardMTs} MT/s`;
+    const ocText = bp.ocMaxMTs ? (target <= bp.ocMaxMTs ? `在主板 OC 标称 ${bp.ocMaxMTs} MT/s 以内，属于超频运行，不保证稳定` : `还高于主板 OC 标称 ${bp.ocMaxMTs} MT/s`) : '主板 OC 上限未录入';
+    const qvlText = qvl ? '该料号组合在 QVL 中' : qvlSameModules.length ? `QVL 有 ${ram.modules} 条 ${target} MT/s 以上的其他料号记录，不证明本内存` : '本组合无 QVL 记录';
+    return { status: 'CONDITIONAL', factors, profile, detail: `标称 ${target} MT/s 高于${which}：${ocText}；${qvlText}。规格内保证频率 ${limit} MT/s（或 JEDEC），开启 XMP / EXPO 需自行验证稳定性。${why}` };
+  }
+  if (published && bp.standardMTs && qvl && ram.jedecMTs >= target) return { status: 'PASS', factors, profile, detail: `该料号、条数和 Rank 有主板 QVL，${target} MT/s 在已知范围内。` };
+  if (ram.jedecMTs && ram.jedecMTs < target) return { status: 'CONDITIONAL', factors, profile, detail: `JEDEC ${ram.jedecMTs} MT/s。标称 ${target} MT/s 需核对 XMP/EXPO、主板 QVL 和稳定性。${why}` };
   // 在 CPU 官方上限内、不超过 2 条：频率本身在规格内；若为 XMP / EXPO 标称需在 BIOS 开启（条件项，不是未知项）
-  // 主板内存上限未知时，只认定所有同平台主板普遍支持的频率（DDR4 ≤3200、DDR5 ≤6000）；更高频率仍需主板与 QVL
-  // 2.2.3：主板数据优先（具体型号的内存上限 / QVL）；主板未录入时不再用“同平台普遍支持 DDR4-3200 / DDR5-6000”当作确定上限。
-  // 主板上限 / QVL 未录入时一律 UNKNOWN（非关键，不影响按 JEDEC 频率运行），等待具体主板数据；不用 CPU 官方频率代替主板支持。
-  const boardOk = board.memoryMaxMTs ? target <= board.memoryMaxMTs : false;
-  if (published && target <= limit && boardOk && (ram.modules ?? 2) <= 2) return { status: 'CONDITIONAL', factors, detail: `标称 ${target} MT/s，${board.memoryMaxMTs ? `在主板上限 ${board.memoryMaxMTs} MT/s 与 ` : '主板上限未录入；在 '}CPU 官方 ${published} MT/s 以内。若为 XMP / EXPO 标称频率需在 BIOS 开启；不保证一定开机或稳定，4 条或双面颗粒可能需要降频。${why}` };
-  const reason = !published ? 'CPU 内存规格未知' : !board.memoryMaxMTs ? `CPU 规格已知（官方 ${published} MT/s），主板内存上限 / QVL 未录入，不能确认这块主板支持 ${target} MT/s` : !boardOk ? `高于主板上限 ${board.memoryMaxMTs} MT/s` : '条数超过 2 条';
-  return { status: 'UNKNOWN', factors, detail: `标称 ${target} MT/s：${reason}，不能确认能以标称频率运行（不影响开机，最低按 JEDEC 频率运行）。${why}` };
+  // 2.2.3：主板数据优先（具体型号的内存上限 / QVL）；主板未录入时不用 CPU 官方频率代替主板支持，一律 UNKNOWN（非关键）。
+  // 2.2.5：主板非 OC 频率未录入、但 QVL 有同条数且不低于目标频率的记录时，按 QVL 作为条件依据（不是本料号验证）。
+  const boardOk = bp.standardMTs ? target <= bp.standardMTs : false;
+  if (published && target <= limit && boardOk && (ram.modules ?? 2) <= 2) return { status: 'CONDITIONAL', factors, profile, detail: `标称 ${target} MT/s，在主板非 OC 标称 ${bp.standardMTs} MT/s 与 CPU 官方 ${published} MT/s 以内。若为 XMP / EXPO 标称频率需在 BIOS 开启；不保证一定开机或稳定，4 条或双面颗粒可能需要降频。${why}` };
+  if (published && target <= limit && !bp.standardMTs && qvlSameModules.length && (ram.modules ?? 2) <= 2) return { status: 'CONDITIONAL', factors, profile, detail: `标称 ${target} MT/s，在 CPU 官方 ${published} MT/s 以内；主板非 OC 频率未录入，QVL 有 ${ram.modules} 条 ≥${target} MT/s 的其他料号记录（不证明本内存），需开启 XMP / EXPO 并验证稳定性。${why}` };
+  const reason = !published ? 'CPU 内存规格未知' : !bp.standardMTs ? `CPU 规格已知（官方 ${published} MT/s），主板内存上限 / QVL 未录入，不能确认这块主板支持 ${target} MT/s` : !boardOk ? `高于主板上限 ${bp.standardMTs} MT/s` : '条数超过 2 条';
+  return { status: 'UNKNOWN', factors, profile, detail: `标称 ${target} MT/s：${reason}，不能确认能以标称频率运行（不影响开机，最低按 JEDEC 频率运行）。${why}` };
 }
 
 export function psuFitCheck(psu, pc) {
@@ -247,7 +277,7 @@ export function pcieLink(cpu = {}, board = {}, device = {}, { storage = false, c
 export const HARDWARE_DETAIL_FIELDS = ['supportedBoardFormats', 'basePowerWatts', 'sustainedPowerWatts', 'cpuPowerLimitWatts', 'pcieLink', 'storagePcieLink', 'gpuPcieLink', 'm2Links', 'laneSharing', 'vendorCoolingWatts', 'coolingEvidence', 'thermalTests', 'frontIntake', 'intakePositions', 'exhaustPositions', 'includedFans', 'fanSizesMm', 'requiredFanCostCents', 'maxGpuHeightMm', 'maxGpuThicknessMm', 'expansionSlots', 'gpuCableClearanceMm', 'requiredCableClearanceMm', 'supportedPsuFormats', 'maxPsuLengthMm', 'psuLengthMm', 'psuFormFactor', 'radiatorPositions', 'radiatorConflicts', 'thicknessMm', 'slotWidth', 'specEvidence', 'workload'];
 HARDWARE_DETAIL_FIELDS.push('pcieGeneration', 'fanMounts', 'psuWidthMm', 'psuHeightMm', 'psuAtxBracketIncluded',
   'supportsPsuAtxAdapter', 'requiredPsuBracketCostCents', 'psuGpuCableMm', 'psuCpuCableMm', 'psuBoardCableMm',
-  'gpuCablePathMm', 'cpuCablePathMm', 'boardCablePathMm', 'cpuMemoryMaxMTs', 'cpuMemoryByModules', 'cpuMemoryMaxMTsByType', 'memoryMaxMTs',
+  'gpuCablePathMm', 'cpuCablePathMm', 'boardCablePathMm', 'cpuMemoryMaxMTs', 'cpuMemoryByModules', 'cpuMemoryMaxMTsByType', 'memoryMaxMTs', 'memoryMaxMTsBasis', 'memoryOcMaxMTs',
   'rank', 'jedecMTs', 'memoryQvl', 'stockCoolerIncluded', 'stockCoolerRetailSkus', 'retailCoolerName', 'native16PinCableWatts',
   'rebarSupport', 'biosFlashback', 'biosVersion',
   // 2.2.2：电源版本与接口、散热结构证据、SSD 规范化、16pin 线材与冷排空间
@@ -266,6 +296,7 @@ export function hardwareDetails(input) {
     if (['stockCoolerIncluded', 'psuAtxBracketIncluded', 'supportsPsuAtxAdapter', 'biosFlashback'].includes(key) && typeof value !== 'boolean') throw new Error(`${key} 必须为布尔值`);
     if (key === 'rebarSupport' && typeof value !== 'boolean' && value !== 'bios-update') throw new Error('rebarSupport 必须为布尔值或 bios-update');
     if (key === 'biosVersion' && typeof value !== 'string') throw new Error('biosVersion 必须是字符串');
+    if (key === 'memoryMaxMTsBasis' && !['non-oc', 'oc', 'unspecified'].includes(value)) throw new Error('memoryMaxMTsBasis 只能是 non-oc、oc 或 unspecified');
     if (['manufacturerModel', 'manufacturerSku', 'hardwareRevision', 'electricalStandard', 'cableSource'].includes(key) && (typeof value !== 'string' || value.length > 200)) throw new Error(`${key} 必须是字符串`);
     if (['native12vhpwr', 'native12v2x6', 'adapterIncluded', 'gpuLengthIncludesFrontFans'].includes(key) && typeof value !== 'boolean') throw new Error(`${key} 必须为布尔值`);
     if (['connectorPowerRating', 'pcie8pinConnectors', 'independentPcieCables', 'heatPipes', 'bitsPerCell'].includes(key) && !Number.isSafeInteger(value)) throw new Error(`${key} 必须为整数`);

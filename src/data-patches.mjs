@@ -8,13 +8,15 @@
 //   UPDATE      component_id 必须存在于目录（或能按 manufacturer_sku 唯一匹配）；old_value 与当前运行时值不一致 → 冲突，不写入
 //   ADD         新配件（目录里不存在）；同一 manufacturer_model + sku 的多条 ADD 合并为一个新条目
 //   UNRESOLVED  无法核实的字段：只记录，不写入任何值
+//   INVALIDATE  （2.2.5）已被否定的旧规格：运行时删除该字段的值，记入 invalidatedSpecs（旧值、原因、来源、补丁 ID），
+//               不再作为规格使用或展示为已验证值；之后的 UPDATE 可重新写入有来源的新值。必须有 source_url 与 notes（否定理由）
 //   修正记录要求硬件版本时，hardware_revision 必须能在目录名称 / 料号中找到（与 catalog-corrections 的 Rev 保护一致）
 // 覆盖层文件 data/hardware-patches.json 保存每个已应用补丁及其应用前快照，可按补丁 ID 回滚。
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hardwareDetails, HARDWARE_DETAIL_FIELDS } from './hardware-specs.mjs';
 
-export const PATCH_OPS = ['ADD', 'UPDATE', 'UNRESOLVED'];
+export const PATCH_OPS = ['ADD', 'UPDATE', 'UNRESOLVED', 'INVALIDATE'];
 export const SOURCE_TYPES = ['manufacturer', 'retailer', 'third-party-test', 'manual-measurement', 'datasheet', 'other'];
 export const CONFIDENCE = ['high', 'medium', 'low'];
 export const VERIFICATION = ['verified', 'unverified', 'conflict', 'unresolved'];
@@ -38,7 +40,12 @@ export function validateRecord(r) {
   const field = fieldOf(r.field_path);
   if (!field) errors.push('field_path 必须形如 specs.<字段>');
   else if (!PATCHABLE_FIELDS.has(field)) errors.push(`不支持的字段 ${field}`);
-  if (r.op !== 'UNRESOLVED') {
+  if (r.op === 'INVALIDATE') {
+    if (r.new_value != null) errors.push('INVALIDATE 记录不能写 new_value（需要新值请另加 UPDATE）');
+    if (!r.component_id) errors.push('INVALIDATE 必须指定 component_id');
+    if (!String(r.notes ?? '').trim()) errors.push('INVALIDATE 必须在 notes 写明否定理由');
+    try { if (!/^https:\/\//.test(r.source_url ?? '')) throw new Error(); new URL(r.source_url); } catch { errors.push('source_url 必须是 HTTPS 链接'); }
+  } else if (r.op !== 'UNRESOLVED') {
     if (r.new_value === undefined || r.new_value === null) errors.push('ADD / UPDATE 必须有 new_value（无法核实请用 UNRESOLVED）');
     try { if (!/^https:\/\//.test(r.source_url ?? '')) throw new Error(); new URL(r.source_url); } catch { errors.push('source_url 必须是 HTTPS 链接'); }
     if (field && HARDWARE_DETAIL_FIELDS.includes(field) && r.new_value != null) { try { hardwareDetails({ [field]: r.new_value }); } catch (e) { errors.push(`new_value 无效：${e.message}`); } }
@@ -57,13 +64,22 @@ export function loadOverlay(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
-/** 覆盖层合并结果：{ updates: Map<componentId, specs>, added: [items] } */
+/** 覆盖层合并结果：{ updates: Map<componentId, specs>, added: [items], invalidated: Map<componentId, Map<field, 记录>> }（按补丁顺序，后者覆盖前者） */
 export function overlayView(overlay) {
-  const updates = new Map(); const added = new Map();
+  const updates = new Map(); const added = new Map(); const invalidated = new Map();
   for (const p of overlay.patches ?? []) {
     for (const r of p.applied ?? []) {
       const field = fieldOf(r.field_path);
-      if (r.op === 'UPDATE') updates.set(r.component_id, { ...(updates.get(r.component_id) ?? {}), [field]: r.new_value });
+      if (r.op === 'UPDATE') {
+        updates.set(r.component_id, { ...(updates.get(r.component_id) ?? {}), [field]: r.new_value });
+        invalidated.get(r.component_id)?.delete(field);
+      }
+      if (r.op === 'INVALIDATE') {
+        const u = updates.get(r.component_id);
+        if (u && field in u) { const { [field]: _drop, ...rest } = u; updates.set(r.component_id, rest); }
+        if (!invalidated.has(r.component_id)) invalidated.set(r.component_id, new Map());
+        invalidated.get(r.component_id).set(field, { field, value: r.previous_value ?? r.old_value ?? null, reason: r.notes, sourceUrl: r.source_url, patchId: p.id, invalidatedAt: r.verified_at ?? p.appliedAt ?? null });
+      }
       if (r.op === 'ADD') {
         const id = r.component_id;
         const item = added.get(id) ?? { id, category: r.category, name: r.manufacturer_model, mpn: r.manufacturer_sku ?? null, dataSource: 'patch', market: 'unverified', listingVerified: false, specs: {}, patchId: p.id }; // 补丁新增条目没有本地商品与报价核实：不算国内目录，不进入自动推荐
@@ -71,7 +87,7 @@ export function overlayView(overlay) {
       }
     }
   }
-  return { updates, added: [...added.values()] };
+  return { updates, added: [...added.values()], invalidated };
 }
 
 const revisionOk = (r, item) => !r.hardware_revision || [item.name, item.mpn, ...(item.partNumbers ?? []), item.specs?.hardwareRevision].filter(Boolean).join(' ').toUpperCase().includes(String(r.hardware_revision).toUpperCase());
@@ -103,14 +119,15 @@ export function applyPatch(patch, { catalogItems, overlayPath, dryRun = false, n
       if (m.length === 1) target = m[0];
       else if (m.length > 1) { result.conflicts.push({ index, record: r, reason: `料号 ${r.manufacturer_sku} 匹配到 ${m.length} 个条目，需指定 component_id` }); continue; }
     }
-    if (r.op === 'UPDATE') {
+    if (r.op === 'UPDATE' || r.op === 'INVALIDATE') {
       if (!target) { result.conflicts.push({ index, record: r, reason: '目录中没有该配件（新配件请用 ADD）' }); continue; }
       if (target.category !== r.category) { result.conflicts.push({ index, record: r, reason: `类别不一致：目录为 ${target.category}` }); continue; }
       if (!revisionOk(r, target)) { result.conflicts.push({ index, record: r, reason: `硬件版本 ${r.hardware_revision} 无法在目录条目“${target.name}”中确认，不合并` }); continue; }
       const key = `${target.id}|${field}`;
       const current = pending.has(key) ? pending.get(key) : (view.updates.get(target.id)?.[field] ?? target.specs?.[field]);
       if (r.old_value !== undefined && !same(r.old_value, current)) { result.conflicts.push({ index, record: r, reason: `old_value 与当前值不一致（当前 ${JSON.stringify(current ?? null)}）` }); continue; }
-      pending.set(key, r.new_value);
+      if (r.op === 'INVALIDATE' && current == null) { result.conflicts.push({ index, record: r, reason: '该字段当前没有值，无需撤销' }); continue; }
+      pending.set(key, r.op === 'INVALIDATE' ? null : r.new_value);
       result.applied.push({ ...r, component_id: target.id, previous_value: current ?? null });
     } else if (r.op === 'ADD') {
       if (target) { result.conflicts.push({ index, record: r, reason: `配件已存在（${target.id}），已有字段请用 UPDATE` }); continue; }

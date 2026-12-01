@@ -11,6 +11,7 @@
 // 过期：目录参考价超过 14 天、用户记录超过 30 天未更新标记为过期（仍可使用，界面提示）。
 import { randomUUID } from 'node:crypto';
 import { invalid } from './api-error.mjs';
+import { priceEvidence } from './price-evidence.mjs';
 
 export const CONDITIONS = ['new', 'used', 'refurbished', 'old-stock', 'oem'];
 export const STOCK = ['in_stock', 'out_of_stock', 'unknown'];
@@ -164,8 +165,9 @@ export function applyPriceMode(items, records, { mode = 'estimate', allowUsed = 
   return items.map(item => {
     const record = mode === 'manual' ? latest.get(item.id) : null;
     if (record) {
-      return { ...item, estimatedPriceCents: record.priceCents + record.shippingCents, estimateBasis: record.priceType === 'verified' ? 'verified' : 'manual',
+      const priced = { ...item, estimatedPriceCents: record.priceCents + record.shippingCents, estimateBasis: record.priceType === 'verified' ? 'verified' : 'manual',
         priceConfidence: record.confidence, possiblyStale: false, priceSource: 'user', priceRecord: record, priceStale: isStale(record.observedAt, 'user', now) };
+      return { ...priced, priceEvidence: priceEvidence(priced) };
     }
     return item.estimatedPriceCents > 0 ? { ...item, priceSource: 'catalog', priceStale: isStale(item.priceObservedAt, 'catalog', now) } : item;
   });

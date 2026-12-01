@@ -360,7 +360,7 @@ export function evaluateBuild(parts, { igpu = false, stockCooler = false, worklo
       add('memoryCapacity', '内存容量', ram.capacityGB <= board.maxMemoryGB ? PASS : FAIL, `内存 ${ram.capacityGB}GB，主板最大 ${board.maxMemoryGB}GB。`);
     }
     const speed = memorySpeedCheck(cpu, board, ram, parts.RAM?.mpn ?? ram.memorySku);
-    if (speed) add('memorySpeed', '内存频率', speed.status, speed.detail, false, speed.factors ? { type: speed.status === UNKNOWN ? 'incomplete' : 'specification', factors: speed.factors, detail: speed.detail } : undefined);
+    if (speed) add('memorySpeed', '内存频率', speed.status, speed.detail, false, speed.factors ? { type: speed.status === UNKNOWN ? 'incomplete' : 'specification', factors: speed.factors, profile: speed.profile, detail: speed.detail } : undefined);
   }
   // 核显方案：CPU 核显 + 主板视频接口
   if (igpu) {
