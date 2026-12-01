@@ -8,7 +8,8 @@ import { LocalStore } from './store.mjs';
 import { createCatalog } from './catalog.mjs';
 import { PERIPHERAL_SLOTS, recommendPeripherals } from './peripherals.mjs';
 import { JdUnion } from './jdunion.mjs';
-import { recommendPlansWithMeta, SLOTS as RECOMMEND_SLOTS } from './recommend.mjs';
+import { SLOTS as RECOMMEND_SLOTS } from './recommend.mjs';
+import { createPlanRunner } from './plan-runner.mjs';
 import { normalizeSpecOverride } from './catalog-corrections.mjs';
 import { validateWorkload } from './workloads.mjs';
 import { STRATEGIES } from './recommendation-strategy.mjs';
@@ -111,7 +112,9 @@ const forPlans = item => item.market === 'cn' && !item.possiblyStale && !item.wo
   && item.estimateBasis !== 'series-low' && item.estimateBasis !== 'class-median';
 
 export function createApiServer({ directory, catalogDirectory = directory, staticDir = null,
-  provider = new BraveSearch(), inspect, jdUnion = new JdUnion({ directory }), onError = console.error } = {}) {
+  provider = new BraveSearch(), inspect, jdUnion = new JdUnion({ directory }), onError = console.error, planWorker = true } = {}) {
+  // 方案计算放在工作线程，计算期间其他请求（换件列表、草稿、保存）照常响应
+  const planRunner = createPlanRunner({ inline: !planWorker });
   const store = new LocalStore(directory);
   const builds = new BuildRepository(store);
   // 2.2.5：目录数据源（ZOL / BuildCores 目录、补丁覆盖层、修正文件等）变化后自动重新构建目录，不需要重启程序；
@@ -306,7 +309,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         const items = pricedCatalog.filter(forPlans);
         let workload;
         try { workload = validateWorkload(workloadInput, scenarios.find(s => s !== 'quiet') ?? 'office'); } catch (error) { throw invalid(error.message); }
-        const { plans, meta } = recommendPlansWithMeta(items, { budgetCents, scenarios, maxOverPercent, locked: parseLocked(locked), workload, peripherals, strategy, allowUsed: options.allowUsed, allowModified, accessoryPricing });
+        const { plans, meta } = await planRunner.run(items, { budgetCents, scenarios, maxOverPercent, locked: parseLocked(locked), workload, peripherals, strategy, allowUsed: options.allowUsed, allowModified, accessoryPricing });
         // 2.2.5：排除清单覆盖全部类别的可疑价格（原来只列 CPU / 显卡）；价格来源与规格来源分开列出
         meta.catalogFilter = { initialCount: pricedCatalog.length, eligibleCount: items.length, reasons: { globalMarket: pricedCatalog.filter(i => i.market !== 'cn').length, suspectPrice: pricedCatalog.filter(i => i.possiblyStale).length, workstation: pricedCatalog.filter(i => i.workstation).length, broadEstimate: pricedCatalog.filter(i => ['class-median', 'series-low'].includes(i.estimateBasis)).length },
           excluded: pricedCatalog.filter(i => i.market === 'cn' && !forPlans(i) && (['CPU', 'GPU'].includes(i.category) || i.possiblyStale)).map(i => ({ id: i.id, name: i.name, category: i.category, priceCents: i.estimatedPriceCents ?? null, priceSourceUrl: i.priceEvidence?.priceSourceUrl ?? null, specSourceUrl: i.sourceUrl ?? null, priceEvidenceLevel: i.priceEvidence?.level ?? null, anomaly: i.priceAnomaly ?? null, reason: i.possiblyStale ? 'suspect-price' : i.workstation ? 'workstation' : 'broad-estimate' })) };
@@ -335,7 +338,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         const { budgetCents, scenarios = [], locked = {} } = await readJson(request);
         if (!Number.isSafeInteger(budgetCents) || budgetCents < 100000 || budgetCents > 100000000) throw invalid('budgetCents 需为 1000–1000000 元之间的整数分');
         if (!Array.isArray(scenarios) || scenarios.length > 8 || !scenarios.every(s => typeof s === 'string' && s.length <= 32)) throw invalid('scenarios 格式无效');
-        const result = recommendPlansWithMeta(await planItems({ mode: 'manual' }), { budgetCents, scenarios, locked: parseLocked(locked), tierRatios: { balanced: 1 } });
+        const result = await planRunner.run(await planItems({ mode: 'manual' }), { budgetCents, scenarios, locked: parseLocked(locked), tierRatios: { balanced: 1 } });
         return json(response, 200, { ...result.plans[0], searchMeta: result.meta });
       }
       if (pathname === '/api/v1/quotes/jd' && method === 'POST') {
@@ -378,5 +381,6 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
       return json(response, 500, { error: { code: 'INTERNAL_ERROR', message: '服务处理请求失败' } });
     }
   });
+  server.on('close', () => { planRunner.close(); });
   return server;
 }

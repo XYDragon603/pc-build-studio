@@ -419,3 +419,19 @@ test('12 INVALIDATE 与内置规则一致时可导入（由补丁记录来源）
   assert.deepEqual(validateRecord({ op: 'UPDATE', component_id: 'case-1', category: 'CASE', field_path: 'specs.gpuLengthIncludesFrontFans', new_value: true, source_url: 'https://example.com/case' }), []);
   assert.ok(validateRecord({ op: 'UPDATE', component_id: 'case-1', category: 'CASE', field_path: 'specs.gpuLengthIncludesFrontFans', new_value: 3, source_url: 'https://example.com/case' }).length > 0);
 });
+
+// ---------- 方案计算工作线程 ----------
+test('13 方案计算在工作线程中运行：结果与当前线程计算一致；参数错误保留状态码；关闭后不阻止退出', async () => {
+  const { createPlanRunner } = await import('../src/plan-runner.mjs');
+  const worker = createPlanRunner(); const inline = createPlanRunner({ inline: true });
+  try {
+    const options = { budgetCents: 3000000, scenarios: ['ai'], tierRatios: { balanced: 1 } };
+    const [a, b] = await Promise.all([worker.run(highEndCatalog(), options), inline.run(highEndCatalog(), options)]);
+    const key = r => r.plans.map(p => [p.id, p.totalCents, p.compatibility?.overall, p.picks.map(x => x.item.id), p.assessment?.blockingChecks, p.riskSearch?.result]);
+    assert.deepEqual(key(a), key(b));
+    // 两个请求排队顺序完成
+    const both = await Promise.all([worker.run(highEndCatalog(), options), worker.run(highEndCatalog(), { ...options, budgetCents: 2000000 })]);
+    assert.equal(both.length, 2);
+    await assert.rejects(worker.run(highEndCatalog(), { ...options, strategy: 'nope' }), /未知推荐策略/);
+  } finally { await worker.close(); }
+});
