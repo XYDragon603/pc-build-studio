@@ -12,7 +12,7 @@
 
 import { parseGpuPower } from './specs-enrich.mjs';
 import { requiredCaseFans } from './accessories.mjs';
-import { boardCaseStatus, boardFormat, supportedBoardFormats, coolerThermalCheck, caseThermalCheck, pcieLink, gpuPowerWatts, memorySpeedCheck, psuFitCheck, sustainedPower } from './hardware-specs.mjs';
+import { boardCaseStatus, boardFormat, supportedBoardFormats, coolerThermalCheck, caseThermalCheck, pcieLink, gpuPowerWatts, memorySpeedCheck, psuFitCheck, sustainedPower, vrmCheck, vrmProfile } from './hardware-specs.mjs';
 
 export const PASS = 'PASS';
 export const FAIL = 'FAIL';
@@ -514,12 +514,10 @@ export function evaluateBuild(parts, { igpu = false, stockCooler = false, worklo
         'Intel Arc 显卡需要在 BIOS 里开启 Resizable BAR 和 Above 4G Decoding、系统用 UEFI 模式安装，否则性能大幅下降。');
     }
   }
-  // 主板供电：高功耗 CPU 配入门芯片组 / 供电相数少
+  // 主板供电（2.3.0）：高功耗 CPU 时按这块主板自己的供电资料判断；资料缺失为待核实，不按芯片组推断
   if (cpu?.maxPowerWatts >= 200 && board) {
-    const entry = /^(A[56]20|H[68]10|A320)$/.test(up(board.chipset));
-    const fewPhases = board.vrmPhases && board.vrmPhases < 10;
-    if (entry || fewPhases) add('vrm', '主板供电', CONDITIONAL, `CPU 峰值约 ${cpu.maxPowerWatts}W，${entry ? `${up(board.chipset)} 是入门芯片组` : `主板供电 ${board.vrmPhases} 相`}，长时间满载可能过热降频；建议选供电更好的 B / Z 系主板。`);
-    else if (board.vrmPhases) add('vrm', '主板供电', PASS, `主板供电 ${board.vrmPhases} 相。`);
+    const r = vrmCheck(cpu, board);
+    add('vrm', '主板供电', r.status, r.detail, false, { type: r.status === UNKNOWN ? 'incomplete' : 'specification', profile: r.profile, detail: r.detail });
   }
   return checks;
 }

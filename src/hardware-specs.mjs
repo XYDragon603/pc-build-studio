@@ -103,6 +103,46 @@ export function memorySpeedCheck(cpu, board, ram, sku) {
   return { status: 'UNKNOWN', factors, profile, detail: `标称 ${target} MT/s：${reason}，不能确认能以标称频率运行（不影响开机，最低按 JEDEC 频率运行）。${why}` };
 }
 
+/**
+ * 主板供电（2.3.0）：只用这块主板自己的资料判断，不按芯片组推断。
+ * vrmPhases 是旧字段（ZOL“供电模式”的第一个数字，即 Vcore 部分）；新字段记录完整写法、并联方式、单级电流、DrMOS / 分立 MOS 与来源。
+ * 例：华硕官网“12(50A)+1(60A)+1 Power Stages”→ vrmLayout 12+1+1、vrmVcoreStages 12、vrmStageAmps 50、drmos；
+ *     技嘉“12*+1+2（6+6 并联）”→ vrmVcoreStages 12、vrmVcorePhaseMode parallel（实际 6 相控制，每相 2 级）。
+ */
+export function vrmProfile(board = {}) {
+  const stages = board.vrmVcoreStages ?? board.vrmPhases ?? null;
+  const parallel = board.vrmVcorePhaseMode === 'parallel';
+  const status = board.vrmEvidence?.status ?? (stages != null ? 'unsourced' : null);
+  const parts = [];
+  if (board.vrmLayout) parts.push(`供电 ${board.vrmLayout}`); else if (stages != null) parts.push(`Vcore ${stages} 相`);
+  if (parallel && stages) parts.push(`${stages / 2} 相并联（每相 2 级）`);
+  if (board.vrmStageAmps) parts.push(`单级 ${board.vrmStageAmps}A`);
+  if (board.vrmStageType) parts.push(board.vrmStageType === 'drmos' ? 'DrMOS' : '分立 MOS（一上两下等）');
+  if (board.cpuPowerConnectors) parts.push(`CPU 供电 ${board.cpuPowerConnectors}`);
+  return { stages, controllerPhases: stages == null ? null : parallel ? stages / 2 : stages, amps: board.vrmStageAmps ?? null, type: board.vrmStageType ?? null,
+    capacityAmps: stages && board.vrmStageAmps ? stages * board.vrmStageAmps : null, status, sourceUrl: board.vrmEvidence?.sourceUrl ?? null, text: parts.join('，') };
+}
+
+/** 高功耗 CPU 的主板供电检查：资料缺失为待核实（非关键）；二手资料只作条件项；已核实资料按 Vcore 电流余量判断 */
+export function vrmCheck(cpu = {}, board = {}) {
+  const watts = cpu.maxPowerWatts;
+  const v = vrmProfile(board);
+  const needAmps = Math.ceil(watts / 1.2); // Vcore 约 1.2V 时的电流
+  if (v.stages == null) {
+    return { status: 'UNKNOWN', profile: v, detail: `CPU 峰值约 ${watts}W；这块主板没有可核实的供电资料（相数 / 功率级 / 单级电流），待核实。不按芯片组推断，请查厂商规格或评测。` };
+  }
+  const src = v.status === 'verified' ? '厂商资料' : v.status === 'secondary' ? '二手资料（参数站 / 评测，未见厂商原文）' : '目录参数（来源未核实）';
+  const capacity = v.capacityAmps;
+  const margin = capacity ? +(capacity / needAmps).toFixed(1) : null;
+  // 电流由全部 Vcore 功率级分担：并联设计（如 6+6）按功率级数量判断，不按控制器相数
+  const weak = (capacity != null && margin < 1.5) || (capacity == null && v.stages < 10) || (v.type === 'discrete' && v.stages < 10);
+  const capText = capacity != null ? `Vcore 合计约 ${capacity}A，按 1.2V 估算需约 ${needAmps}A（余量 ${margin} 倍）` : '单级电流未公布，无法计算电流余量';
+  const detail = `CPU 峰值约 ${watts}W；${v.text}。${capText}。依据：${src}${v.sourceUrl ? `（${v.sourceUrl}）` : ''}。`;
+  if (weak) return { status: 'CONDITIONAL', profile: v, detail: `${detail}长时间满载可能过热降频，建议加强机箱风道或选择供电更强的主板。` };
+  if (v.status !== 'verified') return { status: 'CONDITIONAL', profile: v, detail: `${detail}资料未经厂商原文核实，购买前请对照厂商规格。` };
+  return { status: 'PASS', profile: v, detail };
+}
+
 export function psuFitCheck(psu, pc) {
   const format = psu.psuFormFactor;
   const supports = pc.supportedPsuFormats ?? [];
@@ -291,7 +331,9 @@ HARDWARE_DETAIL_FIELDS.push('pcieGeneration', 'fanMounts', 'psuWidthMm', 'psuHei
   // 2.2.2：电源版本与接口、散热结构证据、SSD 规范化、16pin 线材与冷排空间
   'manufacturerModel', 'manufacturerSku', 'hardwareRevision', 'electricalStandard', 'native12vhpwr', 'native12v2x6', 'connectorPowerRating',
   'pcie8pinConnectors', 'independentPcieCables', 'cableSource', 'adapterIncluded', 'heatPipes', 'radiatorThicknessMm', 'bitsPerCell',
-  'powerConnectorPosition', 'gpuLengthIncludesFrontFans', 'topRadiatorClearanceMm');
+  'powerConnectorPosition', 'gpuLengthIncludesFrontFans', 'topRadiatorClearanceMm',
+  // 2.3.0：主板供电（厂商写法、Vcore 功率级数量、并联 / 独立、单级电流、DrMOS / 分立 MOS、CPU 供电接口、资料核实状态）
+  'vrmLayout', 'vrmVcoreStages', 'vrmVcorePhaseMode', 'vrmStageAmps', 'vrmStageType', 'cpuPowerConnectors', 'vrmEvidence');
 const BOOLEAN_DETAIL_FIELDS = new Set(['stockCoolerIncluded', 'psuAtxBracketIncluded', 'supportsPsuAtxAdapter', 'biosFlashback', 'native12vhpwr', 'native12v2x6', 'adapterIncluded', 'gpuLengthIncludesFrontFans']);
 export function hardwareDetails(input) {
   const out = {};
@@ -307,6 +349,13 @@ export function hardwareDetails(input) {
     if (key === 'rebarSupport' && typeof value !== 'boolean' && value !== 'bios-update') throw new Error('rebarSupport 必须为布尔值或 bios-update');
     if (key === 'biosVersion' && typeof value !== 'string') throw new Error('biosVersion 必须是字符串');
     if (key === 'memoryMaxMTsBasis' && !['non-oc', 'oc', 'unspecified'].includes(value)) throw new Error('memoryMaxMTsBasis 只能是 non-oc、oc 或 unspecified');
+    if (key === 'vrmLayout' && (typeof value !== 'string' || !/^\d+\*?(\+\d+\*?){0,3}$/.test(value))) throw new Error('vrmLayout 写法如 12+1+1 或 12*+1+2');
+    if (key === 'vrmVcoreStages' && (!Number.isSafeInteger(value) || value < 1 || value > 40)) throw new Error('vrmVcoreStages 必须为 1–40 的整数');
+    if (key === 'vrmVcorePhaseMode' && !['independent', 'parallel'].includes(value)) throw new Error('vrmVcorePhaseMode 只能是 independent 或 parallel');
+    if (key === 'vrmStageAmps' && (typeof value !== 'number' || value < 10 || value > 200)) throw new Error('vrmStageAmps 必须为 10–200 的数值');
+    if (key === 'vrmStageType' && !['drmos', 'discrete'].includes(value)) throw new Error('vrmStageType 只能是 drmos 或 discrete');
+    if (key === 'cpuPowerConnectors' && (typeof value !== 'string' || !/^\d+×(4|8)pin(\+\d+×(4|8)pin)?$/.test(value))) throw new Error('cpuPowerConnectors 写法如 1×8pin 或 1×8pin+1×4pin');
+    if (key === 'vrmEvidence' && (!value || typeof value !== 'object' || !['verified', 'secondary'].includes(value.status) || !/^https:\/\//.test(value.sourceUrl ?? ''))) throw new Error('vrmEvidence 需要 status（verified / secondary）与 HTTPS 来源');
     if (['manufacturerModel', 'manufacturerSku', 'hardwareRevision', 'electricalStandard', 'cableSource'].includes(key) && (typeof value !== 'string' || value.length > 200)) throw new Error(`${key} 必须是字符串`);
     if (['native12vhpwr', 'native12v2x6', 'adapterIncluded', 'gpuLengthIncludesFrontFans'].includes(key) && typeof value !== 'boolean') throw new Error(`${key} 必须为布尔值`);
     if (['connectorPowerRating', 'pcie8pinConnectors', 'independentPcieCables', 'heatPipes', 'bitsPerCell'].includes(key) && !Number.isSafeInteger(value)) throw new Error(`${key} 必须为整数`);

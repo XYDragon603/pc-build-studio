@@ -29,6 +29,7 @@ import { recommendPeripherals } from './peripherals.mjs';
 import { productStatus, statusAllowed } from './product-status.mjs';
 import { repairRisks } from './risk-repair.mjs';
 import { assessPairing } from './pairing.mjs';
+import { vrmProfile } from './hardware-specs.mjs';
 
 export const SLOTS = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'SSD', 'PSU', 'CASE', 'COOLER'];
 const PLATFORMS = /^(AM5|AM4|LGA1700|LGA1851)$/;
@@ -742,7 +743,7 @@ function reasonsFor(b, profile) {
         : g.performance?.gaming ? `2K 游戏指数 ${g.performance.gaming.index}%${g.performance.gaming.label ? `（${g.performance.gaming.label}）` : ''}` : '没有游戏指数（可信度较低）';
   }
   const bios = biosSupport(b.cpu.name, b.board.specs.chipset);
-  r.MOTHERBOARD = b.board.locked ? '已锁定' : `${b.board.specs.chipset ?? ''}，${bios.status === PASS ? '原生支持这颗 CPU' : bios.status === CONDITIONAL ? '可能需要更新 BIOS' : 'BIOS 支持待核实'}${b.board.specs.vrmPhases ? `，供电 ${b.board.specs.vrmPhases} 相` : ''}${b.board.specs.pcieGen ? `，PCIe ${b.board.specs.pcieGen}.0` : ''}${b.board.specs.m2Slots != null ? `，${b.board.specs.m2Slots} 个 M.2` : ''}`;
+  r.MOTHERBOARD = b.board.locked ? '已锁定' : `${b.board.specs.chipset ?? ''}，${bios.status === PASS ? '原生支持这颗 CPU' : bios.status === CONDITIONAL ? '可能需要更新 BIOS' : 'BIOS 支持待核实'}${(v => (v.stages != null ? `，${v.text}${v.status === 'verified' ? '' : '（供电资料待核实）'}` : '，供电资料待核实'))(vrmProfile(b.board.specs))}${b.board.specs.pcieGen ? `，PCIe ${b.board.specs.pcieGen}.0` : ''}${b.board.specs.m2Slots != null ? `，${b.board.specs.m2Slots} 个 M.2` : ''}`;
   r.RAM = b.ram.locked ? '已锁定' : `${b.ram.specs.memoryType} ${b.ram.specs.capacityGB}GB${b.ram.specs.modules === 2 ? ' 2 条套装' : ''}${b.ram.specs.speedMTs ? ` ${b.ram.specs.speedMTs}MT/s` : ''}（用途建议 ${profile.ramGB}GB）`;
   r.SSD = b.ssd.locked ? '已锁定' : `${b.ssd.specs.capacityGB >= 1000 ? `${b.ssd.specs.capacityGB / 1000}TB` : `${b.ssd.specs.capacityGB}GB`}${b.ssd.specs.nand ? ` ${b.ssd.specs.nand}` : ''}${b.ssd.specs.dram === 'dram' ? '、有缓存' : b.ssd.specs.dram === 'hmb' ? '、HMB' : b.ssd.specs.dram === 'none' ? '、无缓存' : ''}${b.ssd.specs.warrantyYears ? '、标注质保 ' + b.ssd.specs.warrantyYears + ' 年' : ''}`;
   const p = powerEstimate(b.cpu.specs, b.igpu ? null : b.gpu?.specs, { igpu: b.igpu });

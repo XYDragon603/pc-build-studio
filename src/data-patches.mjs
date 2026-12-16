@@ -23,7 +23,7 @@ export const VERIFICATION = ['verified', 'unverified', 'conflict', 'unresolved']
 export const CATEGORIES = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'SSD', 'PSU', 'CASE', 'COOLER'];
 // 基础规格字段（目录已有）+ 扩展字段（HARDWARE_DETAIL_FIELDS）
 const BASE_SPEC_FIELDS = ['socket', 'chipset', 'memoryType', 'formFactor', 'ratedWatts', 'maxPowerWatts', 'basePowerWatts', 'boardPowerWatts', 'lengthMm', 'heightMm', 'thicknessMm',
-  'capacityGB', 'speedMTs', 'modules', 'm2Slots', 'memorySlots', 'maxMemoryGB', 'pcieGen', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'radiatorSizeMm', 'sockets',
+  'capacityGB', 'speedMTs', 'modules', 'm2Slots', 'memorySlots', 'maxMemoryGB', 'pcieGen', 'vrmPhases', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'radiatorSizeMm', 'sockets',
   'pcie8Count', 'pin16Count', 'native16Pin', 'atxVersion', 'efficiency', 'interface', 'nand', 'fanHeaders', 'vendorCoolingWatts', 'coolingEvidence', 'packaging', 'stockCoolerIncluded', 'supportedBoardFormats',
   'rail12vAmps', 'maxBoardFormFactor', 'recommendedPsuWatts', 'tbw', 'modular', 'thermalTests', 'includedFans', 'frontIntake', 'maxPsuLengthMm', 'maxGpuHeightMm'];
 export const PATCHABLE_FIELDS = new Set([...BASE_SPEC_FIELDS, ...HARDWARE_DETAIL_FIELDS]);
