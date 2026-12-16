@@ -20,7 +20,7 @@ export function fieldProvenance(item, correction, override, verifiedAt) {
     const estimated = item.estimatedSpecs?.includes(field);
     const sourceUrl = manual?.sourceUrl ?? (official ? correction.fieldSources?.[field] ?? correction.sourceUrl : estimated ? null : item.sourceUrl ?? null);
     return [{ component_id: item.id, manufacturer_sku: item.mpn ?? null, field_name: field, value, unit: units(field),
-      source_url: sourceUrl, source_type: manual ? 'user-record' : official ? 'manufacturer-sku' : estimated ? 'inferred' : item.dataSource ?? 'catalog',
+      source_url: sourceUrl, source_type: manual ? (manual.measurement ? 'user-measurement' : 'user-record') : official ? 'manufacturer-sku' : estimated ? 'inferred' : item.dataSource ?? 'catalog',
       observed_at: official || manual ? null : item.observedAt ?? null, verified_at: official && !manual ? verifiedAt : null,
       confidence: manual ? 'medium' : official ? 'high' : sourceUrl ? 'medium' : 'low',
       verification_status: manual ? 'user-recorded' : official ? 'verified' : estimated ? 'estimated' : sourceUrl ? 'imported' : 'unattributed' }];

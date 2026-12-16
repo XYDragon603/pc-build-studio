@@ -32,7 +32,9 @@ export function correctHardware(item, overrides = {}) {
     if (specs.gpuPcieLink) specs.gpuPcieLink = { ...specs.gpuPcieLink, gen: Math.min(specs.gpuPcieLink.gen, 3) };
     if (specs.m2Links) specs.m2Links = specs.m2Links.map(l => ({ ...l, gen: Math.min(l.gen, 3) }));
   }
-  const evidence = [...(specs.specEvidence ?? []), ...(correction ? [{ sourceUrl: correction.sourceUrl, verifiedOn: corrections.verifiedOn, kind: 'manufacturer-spec', note: correction.reason }] : []), ...(overrides[item.id] ? [{ sourceUrl: overrides[item.id].sourceUrl, kind: 'manual', note: overrides[item.id].note, verifiedOn: overrides[item.id].updatedAt }] : [])];
+  const evidence = [...(specs.specEvidence ?? []), ...(correction ? [{ sourceUrl: correction.sourceUrl, verifiedOn: corrections.verifiedOn, kind: 'manufacturer-spec', note: correction.reason }] : []), ...(overrides[item.id] ? [overrides[item.id].measurement
+    ? { kind: 'user-measurement', method: overrides[item.id].measurement.method, measuredAt: overrides[item.id].measurement.measuredAt, note: overrides[item.id].note }
+    : { sourceUrl: overrides[item.id].sourceUrl, kind: 'manual', note: overrides[item.id].note, verifiedOn: overrides[item.id].updatedAt }] : [])];
   if (evidence.length) specs.specEvidence = evidence;
   const summary = item.category === 'RAM' && item.rawParams && specs.capacityGB ? ramSummary(specs)
     : item.category === 'CASE' ? [specs.supportedBoardFormats?.join('/'), `显卡限长 ${specs.maxGpuLengthMm ?? '?'}mm`, `散热限高 ${specs.maxCoolerHeightMm ?? '?'}mm`, `冷排 ≤${specs.maxRadiatorMm ?? '?'}mm`].filter(Boolean).join(' · ')
@@ -45,8 +47,20 @@ export function correctHardware(item, overrides = {}) {
 export function normalizeSpecOverride(input) {
   if (!input?.specs || typeof input.specs !== 'object' || Array.isArray(input.specs)) throw new Error('specs 必须是对象');
   if (!Object.keys(input.specs).length) throw new Error('请填写要修正的规格');
-  const sourceUrl = new URL(input.sourceUrl);
-  if (sourceUrl.protocol !== 'https:' || sourceUrl.username || sourceUrl.password) throw new Error('修正规格必须带 HTTPS 来源链接');
+  // 2.3.0：来源二选一：HTTPS 资料链接，或本机实测（写明测量方法与日期，没有链接）。本机实测只代表用户自己的这一件配件
+  let sourceUrl = null; let measurement = null;
+  if (input.measurement != null) {
+    const method = String(input.measurement.method ?? '').trim();
+    if (method.length < 4) throw new Error('本机实测需要写明测量方法（如“卷尺量侧板内侧到显卡挡板”）');
+    const at = Date.parse(input.measurement.measuredAt);
+    if (!Number.isFinite(at) || at > Date.now() + 86400000) throw new Error('本机实测需要有效的测量日期');
+    measurement = { by: 'user', method: method.slice(0, 300), measuredAt: new Date(at).toISOString() };
+  } else {
+    let url;
+    try { url = new URL(input.sourceUrl); } catch { throw new Error('修正规格必须带 HTTPS 来源链接，或选择本机实测'); }
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('修正规格必须带 HTTPS 来源链接，或选择本机实测');
+    sourceUrl = url.href;
+  }
   const allowed = new Set([...Object.keys(hardwareDetails(input.specs)), 'formFactor', 'maxBoardFormFactor', 'pcieGen', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'sockets', 'socket', 'memoryType', 'chipset', 'ratedWatts', 'maxPowerWatts', 'm2Slots', 'heightMm', 'lengthMm', 'boardPowerWatts', 'maxMemoryGB', 'speedMTs']);
   for (const key of Object.keys(input.specs)) if (!allowed.has(key)) throw new Error(`不支持修正字段 ${key}`);
   for (const [key, value] of Object.entries(input.specs)) {
@@ -57,5 +71,5 @@ export function normalizeSpecOverride(input) {
   const template = buildTemplate();
   template.slots[0].part = { model: '规格校验', priceCents: 0, specs: input.specs };
   const validated = normalizeBuild(template).slots[0].part.specs;
-  return { specs: validated, sourceUrl: sourceUrl.href, note: String(input.note ?? '').slice(0, 1000), updatedAt: new Date().toISOString() };
+  return { specs: validated, sourceUrl, ...(measurement ? { measurement } : {}), note: String(input.note ?? '').slice(0, 1000), updatedAt: new Date().toISOString() };
 }

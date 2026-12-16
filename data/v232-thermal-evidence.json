@@ -1,0 +1,30 @@
+{
+  "id": "v232-thermal-evidence-20261216",
+  "source": "2026-12-16 机箱 16pin 供电线空间与散热器持续实测资料核对：推荐中最常用的 5 款机箱（180 套方案中出现 21–47 次）与 3 款散热器（23–88 次）。没有找到可采用的资料，全部记为 UNRESOLVED，运行时数据不变。",
+  "records": [
+    { "op": "UNRESOLVED", "component_id": "zol-2155184", "category": "CASE", "manufacturer_model": "航嘉S960V2暴风雪X", "field_path": "specs.gpuCableClearanceMm",
+      "source_url": "https://www.huntkey.cn/product/product_id=1486.html", "source_type": "manufacturer", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "官网规格只有显卡限长 400mm、散热器限高 160mm、尺寸 L420×W280×H360mm、风扇位顶 3 / 侧 2 / 底 3 / 后 1；未公布显卡高度限制、侧板间距或 16pin 线空间。目录现有数据与官网一致" },
+    { "op": "UNRESOLVED", "component_id": "zol-1999756", "category": "CASE", "manufacturer_model": "航嘉GX750A掠夺者", "field_path": "specs.gpuCableClearanceMm",
+      "source_url": "https://en.huntkey.com/product/gx750a-predator/", "source_type": "manufacturer", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "官网规格只有显卡限长 415mm、散热器限高 165mm、尺寸 L465×W218×H461mm、“Support 50 series VGA card”（未给尺寸依据）；未公布显卡高度限制或 16pin 线空间" },
+    { "op": "UNRESOLVED", "component_id": "zol-1948010", "category": "CASE", "manufacturer_model": "先马平头哥M8", "field_path": "specs.gpuCableClearanceMm",
+      "source_url": "https://detail.zol.com.cn/case/sama/", "source_type": "other", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "检索未找到先马官网规格页或评测给出的显卡高度 / 侧板间距；同系列 M2、M9E 的尺寸不能套用" },
+    { "op": "UNRESOLVED", "component_id": "zol-1948586", "category": "CASE", "manufacturer_model": "长城本色 K15", "field_path": "specs.gpuCableClearanceMm",
+      "source_url": "https://product.yesky.com/chassis/greatwall/", "source_type": "other", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "检索未找到 K15 的厂商规格页；同系列 K-13 的数据不能套用" },
+    { "op": "UNRESOLVED", "component_id": "zol-1949583", "category": "CASE", "manufacturer_model": "积至复兴号 标准版", "field_path": "specs.gpuCableClearanceMm",
+      "source_url": "https://detail.zol.com.cn/case/index1949583.shtml", "source_type": "other", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "检索未找到积至官网或评测规格；显卡限长 280mm 已限制大部分高端显卡" },
+    { "op": "UNRESOLVED", "component_id": "zol-1980549", "category": "COOLER", "manufacturer_model": "九州风神玄冰400晴雪ARGB V5", "field_path": "specs.thermalTests",
+      "source_url": "https://www.tomshardware.com/reviews/deepcool-ag400/2", "source_type": "third-party-test", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "目录的厂商标称来源为九州风神 AG400-WH-ARGB 页面，即同一产品。Tom's Hardware 在 i9-13900K 不限功耗下约 247W，但该测试是 CPU 到达温度墙时的功耗，不满足“温度低于限值”的采用条件；具体温度在图片中无法读取。什么值得买评测（5600X 超频约 100W、AIDA64 FPU 10 分钟、67°C）只覆盖约 100W，低于已采用的厂商标称范围，且环境温度描述前后矛盾，不新增" },
+    { "op": "UNRESOLVED", "component_id": "zol-1424699", "category": "COOLER", "manufacturer_model": "超频三GW400 无光双风扇", "field_path": "specs.thermalTests",
+      "source_url": "https://post.smzdm.com/p/ag502m06/", "source_type": "other", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "检索未找到 GW400 的评测或厂商标称；同品牌 RZ400 V2 等型号的结果不能套用" },
+    { "op": "UNRESOLVED", "component_id": "zol-1476161", "category": "COOLER", "manufacturer_model": "雅浚E3（四热管）", "field_path": "specs.thermalTests",
+      "source_url": "https://detail.zol.com.cn/1477/1476161/param.shtml", "source_type": "other", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved",
+      "notes": "未找到厂商标称或持续散热评测" }
+  ]
+}

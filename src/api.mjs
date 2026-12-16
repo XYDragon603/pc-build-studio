@@ -243,7 +243,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
             current.history[id] = [...history, previous ?? null].slice(-12);
             const fieldSources = previous?.fieldSources ? { ...previous.fieldSources } : Object.fromEntries(Object.keys(previous?.specs ?? {})
               .map(field => [field, { sourceUrl: previous.sourceUrl, updatedAt: previous.updatedAt }]));
-            for (const field of Object.keys(record.specs)) fieldSources[field] = { sourceUrl: record.sourceUrl, updatedAt: record.updatedAt };
+            for (const field of Object.keys(record.specs)) fieldSources[field] = { sourceUrl: record.sourceUrl, ...(record.measurement ? { measurement: record.measurement } : {}), updatedAt: record.updatedAt };
             current.overrides[id] = { ...record, specs: { ...previous?.specs, ...record.specs }, fieldSources };
           } else {
             if (!previous && !history.length) throw new ApiError(404, 'NO_SPEC_OVERRIDE', '没有可回滚的规格修正');

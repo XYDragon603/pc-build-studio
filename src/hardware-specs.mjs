@@ -388,7 +388,7 @@ export function hardwareDetails(input) {
       for (const [k, v] of Object.entries(t)) if (['powerWatts', 'ambientC', 'maxTempC', 'tempLimitC', 'durationMinutes', 'noiseDbA', 'cpuWatts', 'gpuWatts'].includes(k) && (!Number.isFinite(v) || v < 0 || v > 2000)) throw new Error(`测试数据 ${k} 无效`);
     }
     if (key === 'frontIntake' && !['mesh', 'solid', 'side', 'bottom', 'open'].includes(value)) throw new Error('前面板进风结构无效');
-    if (key === 'specEvidence' && !value.every(e => source(e))) throw new Error('规格证据需要 HTTPS 来源');
+    if (key === 'specEvidence' && !value.every(e => source(e) || (e?.kind === 'user-measurement' && typeof e.method === 'string' && e.method.length >= 4))) throw new Error('规格证据需要 HTTPS 来源或本机实测记录');
     out[key] = JSON.parse(encoded);
   }
   return out;

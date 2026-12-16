@@ -375,7 +375,7 @@ export const api = {
   undoSpecs: (id: string, expected: string) => call<CatalogItem>('/catalog/' + id + '/specs?expected=' + encodeURIComponent(expected), { method: 'DELETE' }),
   scenarioBenchmarks: () => call<{ cohorts: { id: string; task: string; title?: string; game?: string; quality?: string; model?: string; resolution?: string }[] }>('/performance/scenarios').then(r => r.cohorts),
   qualityReport: () => call<{ generatedAt: string; itemCount: number; issueCount: number; counts: Record<string, number>; issues: unknown[] }>('/catalog/quality-report'),
-  correctSpecs: (id: string, input: { specs: object; sourceUrl: string; note?: string; expected?: string }) => call<CatalogItem>(`/catalog/${id}/specs`, { method: 'PUT', body: input }),
+  correctSpecs: (id: string, input: { specs: object; sourceUrl?: string; measurement?: { method: string; measuredAt: string }; note?: string; expected?: string }) => call<CatalogItem>(`/catalog/${id}/specs`, { method: 'PUT', body: input }),
   health: () => call<Health>('/health', { timeoutMs: 4000 }),
   template: () => call<ApiTemplate>('/templates/demo'),
   listBuilds: () => call<{ items: ApiBuildSummary[] }>('/builds').then(r => r.items),

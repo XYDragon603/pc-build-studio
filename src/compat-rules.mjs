@@ -202,11 +202,12 @@ export function gpuCableClearance(gpu = {}, pc = {}) {
   const need = vendorNeed ?? (gpu.heightMm != null ? mm(gpu.heightMm + CABLE_BEND_REFERENCE_MM) : null);
   const needText = vendorNeed ? `厂商要求 ${vendorNeed}mm` : `显卡高度 ${gpu.heightMm ?? '?'}mm + ${CABLE_BEND_REFERENCE_MM}mm 工程参考直线段（非统一官方要求）= ${need ?? '?'}mm`;
   const room = pc.gpuCableClearanceMm ?? pc.maxGpuHeightMm ?? null;
+  const measuredNote = pc.specEvidence?.some(e => e.kind === 'user-measurement') ? '（数值来自本机实测）' : '';
   if (need != null && room != null) {
     const margin = mm(room - need);
-    if (margin < 0) return { status: FAIL, critical: true, detail: `16pin 供电线需 ${needText}，机箱${pc.gpuCableClearanceMm != null ? '供电线空间' : '显卡高度限制'} ${room}mm，空间不足，插头会被侧板压弯。` };
-    if (margin < 10) return { status: UNKNOWN, critical, detail: `16pin 供电线需 ${needText}，机箱空间 ${room}mm，余量仅 ${margin}mm；理论余量过小，须实测或换用 90° 原厂线。` };
-    return { status: vendorNeed ? PASS : CONDITIONAL, critical: false, detail: `16pin 供电线需 ${needText}，机箱空间 ${room}mm，余量 ${margin}mm。插头须插到底，直线段内不要弯折。` };
+    if (margin < 0) return { status: FAIL, critical: true, detail: `16pin 供电线需 ${needText}，机箱${pc.gpuCableClearanceMm != null ? '供电线空间' : '显卡高度限制'} ${room}mm${measuredNote}，空间不足，插头会被侧板压弯。` };
+    if (margin < 10) return { status: UNKNOWN, critical, detail: `16pin 供电线需 ${needText}，机箱空间 ${room}mm${measuredNote}，余量仅 ${margin}mm；理论余量过小，须实测或换用 90° 原厂线。` };
+    return { status: vendorNeed ? PASS : CONDITIONAL, critical: false, detail: `16pin 供电线需 ${needText}，机箱空间 ${room}mm${measuredNote}，余量 ${margin}mm。插头须插到底，直线段内不要弯折。` };
   }
   const proxy = pc.maxCoolerHeightMm != null && need != null ? mm(pc.maxCoolerHeightMm - need) : null;
   return { status: UNKNOWN, critical,
