@@ -84,6 +84,17 @@
 .nx-money:focus-within { border-color: var(--accent); }
 .nx-money input { border: 0; background: transparent; font-weight: 700; outline: none; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
 .nx-ask-actions, .nx-footer-actions { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* 2.3.0：当前选项的说明与“这些选项是什么意思” */
+.nx-ask-hints { flex: 1 1 100%; display: grid; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.nx-ask-hints p { margin: 0; }
+.nx-ask-hints strong { color: var(--ink); font-weight: 600; }
+.nx-ask-help summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.nx-ask-help dl { margin: 6px 0 0; display: grid; gap: 4px; }
+.nx-ask-help dl > div { display: grid; grid-template-columns: 9em 1fr; gap: 8px; }
+.nx-ask-help dt { font-weight: 600; color: var(--ink); }
+.nx-ask-help dd { margin: 0; }
+@media (max-width: 630px) { .nx-ask-help dl > div { grid-template-columns: 1fr; gap: 0; } }
+.nx-budget-use { color: var(--ink-2); }
 .nx-quiet { min-height: 38px; }
 .nx-plans { display: flex; flex-direction: column; gap: 9px; min-height: 0; flex: 1; }
 .nx-plans-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }

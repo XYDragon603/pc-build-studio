@@ -252,6 +252,8 @@ export interface PlanResult extends RecommendResult {
   assessment?: { budget: 'met' | 'over'; requirements: 'met' | 'unmet' | 'unverified'; physical: string; safety: string; confidence: string; needsConfirmation: boolean; blockingChecks: string[] };
   /** 2.3.0：CPU 与显卡搭配评估（只解释取舍，不改变选择） */
   pairing?: PlanPairing;
+  /** 2.3.0：没有用满本档预算时的原因 */
+  budgetUse?: { ratio: number; unusedCents: number; reason: string; suggestion: string | null };
   upgrades?: (Pick<PlanResult, 'id' | 'label' | 'targetCents' | 'igpu' | 'stockCooler' | 'additionalCosts' | 'peripherals' | 'compatibility' | 'totalCents' | 'picks'> & { reason: string; extraCents: number })[];
   recommendationStatus?: 'feasible' | 'conditional' | 'verification_required' | 'degraded' | 'over_budget_alternative' | 'infeasible';
   formalRecommendation?: boolean;

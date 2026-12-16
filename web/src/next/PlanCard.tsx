@@ -156,6 +156,7 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
         <li>安装 {plan.assessment.physical} · 安全 {plan.assessment.safety}{plan.assessment.needsConfirmation ? ' · 需核对' : ''}</li>
         {plan.unmetRequirements?.length ? <li>未达到 {plan.unmetRequirements.join('、')}</li> : null}
       </ul>}
+      {plan.budgetUse && <p className="nx-plan-budget nx-budget-use">本档只用了 {Math.round(plan.budgetUse.ratio * 100)}%（剩 {formatYuan(plan.budgetUse.unusedCents)}）：{plan.budgetUse.reason}。{plan.budgetUse.suggestion}</p>}
       {plan.pairing && <PairingBlock pairing={plan.pairing} />}
       {plan.upgrades?.length ? <details className="nx-notes"><summary>预算内升级选项</summary><ul>{plan.upgrades.map(option => (
         <li key={option.picks.map(p => p.item.id).join('|')}>

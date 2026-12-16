@@ -1,5 +1,5 @@
 export const WORKLOAD_TASKS = {
-  '1080p': ['esports'], '2k': ['raster'], '4k': ['raster4k', 'rayTracing', 'native4k', 'upscaling', 'frameGeneration'],
+  '1080p': ['esports', 'aaa1080p'], '2k': ['raster', 'highRefresh2k'], '4k': ['raster4k', 'rayTracing', 'native4k', 'upscaling', 'frameGeneration'],
   creator: ['premiere', 'resolve', 'capcut', 'blender'], ai: ['llm', 'comfyui', 'aiImage', 'aiVideo', 'videoEnhancement', 'training', 'finetuning'], office: ['office'],
 };
 export function validateWorkload(input = {}, scenario = 'office') {
@@ -22,6 +22,11 @@ export function workloadProfile(base, key, workload) {
     const shift = .10; p.weights.gpu += shift; p.weights.cpu -= shift;
   }
   if (key === 'creator' && workload.material === '8K') { p.ramGB = 128; p.ssdGB = 4000; }
+  // 2.3.0：游戏细分任务（偏好权重，不是实测）：2K 高刷电竞更吃 CPU，1080p 3A 大作更吃显卡。
+  // 2K 光追没有对应的光追性能数据，加权重不会改变结果，暂不提供
+  const shift = (from, to, amount) => { p.weights[to] += amount; p.weights[from] -= amount; };
+  if (key === '2k' && workload.task === 'highRefresh2k') { shift('gpu', 'cpu', .09); p.gpuCurve = 0.6; }
+  if (key === '1080p' && workload.task === 'aaa1080p') { shift('cpu', 'gpu', .10); p.gpuCurve = 0.7; }
   if (key === 'ai' && ['training', 'finetuning', 'aiVideo'].includes(workload.task)) { p.ramGB = 128; p.vramRefGB = 48; }
   if (key === 'ai' && ['comfyui', 'aiImage'].includes(workload.task)) { p.vramRefGB = 24; }
   return p;

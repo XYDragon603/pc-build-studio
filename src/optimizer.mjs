@@ -64,16 +64,30 @@ function saneItems(items, category, bucket) {
 }
 
 /** Pareto：按价格升序，只留性能比所有更便宜候选都高的（价格更高但性能不更好的去掉）；过多时均匀抽样，保留两端 */
-function paretoByPrice(list, metric, max = 14, audit = [], cost = price) {
+function paretoByPrice(list, metric, max = 14, audit = [], cost = price, { budgetHint = null } = {}) {
   const sorted = [...list].sort((a, b) => cost(a) - cost(b) || metric(b) - metric(a));
   const front = [];
   let best = -Infinity;
   for (const c of sorted) if (metric(c) > best) { front.push(c); best = metric(c); } else audit.push({ id: c.id, reason: 'price-performance-dominated', dominatedBy: front.at(-1)?.id });
   if (front.length <= max) return front;
-  const step = (front.length - 1) / (max - 1);
-  const kept = [...new Set(Array.from({ length: max }, (_, k) => front[Math.round(k * step)]))];
-  for (const i of front.filter(i => !kept.includes(i))) audit.push({ id: i.id, reason: 'search-width-top-k', limit: max });
-  return kept;
+  // 2.3.0：前沿太长时先去掉与本次预算无关的条目，再均匀抽样。原来直接按名次均匀抽样，
+  // 低价旧卡（GTX 1650 / 1660、RX 6500 XT）占满名额，把 RX 9070 XT 这类中高端关键档位抽掉了，导致 1 万–1.8 万元 2K 方案都停在同一张卡。
+  let kept = front;
+  const drop = (test, reason) => {
+    for (const c of [...kept]) {
+      if (kept.length <= max) break;
+      if (c !== kept.at(-1) && test(c)) { kept = kept.filter(x => x !== c); audit.push({ id: c.id, reason, limit: max, budgetHintCents: budgetHint }); }
+    }
+  };
+  if (budgetHint > 0) {
+    drop(c => cost(c) < budgetHint * 0.12, 'search-width-far-below-budget');
+    drop(c => c.priceFlags?.includes('legacy') && cost(c) < budgetHint * 0.25, 'search-width-legacy-below-budget');
+  }
+  if (kept.length <= max) return kept;
+  const step = (kept.length - 1) / (max - 1);
+  const sampled = [...new Set(Array.from({ length: max }, (_, k) => kept[Math.round(k * step)]))];
+  for (const i of kept.filter(i => !sampled.includes(i))) audit.push({ id: i.id, reason: 'search-width-top-k', limit: max });
+  return sampled;
 }
 
 const gpuGroupKey = i => `${up(i.specs.chipset).replace(/^(GEFORCE|RADEON)\s*/, '')} ${i.specs.capacityGB}GB`;
@@ -119,7 +133,7 @@ function gpuMetric(profile) {
   return i => i.performance?.gaming?.index ?? null;
 }
 
-function gpuCandidates(items, profile, { locked, allowIgpu, audit = [], workload }) {
+function gpuCandidates(items, profile, { locked, allowIgpu, audit = [], workload, budgetHint = null }) {
   if (locked.GPU) return [locked.GPU];
   if (profile.gpuMetric === 'none') return [null];
   const pool = saneItems(items, 'GPU', gpuGroupKey).filter(i => i.specs.chipset && i.specs.capacityGB && (i.specs.lengthMm ?? 0) >= 150 && i.specs.lengthMm <= 380);
@@ -154,7 +168,7 @@ function gpuCandidates(items, profile, { locked, allowIgpu, audit = [], workload
   const ai = profile.gpuMetric === 'ai';
   const nondominated = ai ? measured.filter(i => !measured.some(j => cost(j) <= cost(i) && j.specs.capacityGB >= i.specs.capacityGB && j.performance.blender.score >= i.performance.blender.score && (cost(j) < cost(i) || j.performance.blender.score > i.performance.blender.score || j.specs.capacityGB > i.specs.capacityGB))) : null;
   if (ai) for (const i of measured.filter(i => !nondominated.includes(i))) audit.push({ id: i.id, reason: 'price-vram-compute-dominated' });
-  const front = measured.length >= 3 ? ai ? nondominated.sort((a, b) => cost(a) - cost(b)).slice(0, 24) : paretoByPrice(measured, metric, 20, audit, cost) : buildable.sort((a, b) => cost(a) - cost(b)).slice(0, 20);
+  const front = measured.length >= 3 ? ai ? nondominated.sort((a, b) => cost(a) - cost(b)).slice(0, 24) : paretoByPrice(measured, metric, 20, audit, cost, { budgetHint }) : buildable.sort((a, b) => cost(a) - cost(b)).slice(0, 20);
   for (const i of reps.filter(i => matchingBenchmark(i, workload))) if (!front.includes(i)) front.push(i);
   for (const i of reps.filter(i => metric(i) == null)) audit.push({ id: i.id, reason: 'missing-performance-or-workload-support' });
   if (ai) for (const i of nondominated.filter(i => !front.includes(i))) audit.push({ id: i.id, reason: 'search-width-top-k', limit: 24 });
@@ -527,7 +541,7 @@ function lockedItems(locked) {
  * 枚举并评估整机组合。返回可行组合列表（总价、评分、配件、兼容性），供各档挑选。
  * maxCostCents：部分总价剪枝上限。
  */
-export function enumerateBuilds(items, { scenarios = [], locked: lockedInput = {}, maxCostCents = Infinity, igpuOnly = false, allowIgpu = false, workload = {}, lazyChecks = false, accessoryPricing = {} }) {
+export function enumerateBuilds(items, { scenarios = [], locked: lockedInput = {}, maxCostCents = Infinity, igpuOnly = false, allowIgpu = false, workload = {}, lazyChecks = false, accessoryPricing = {}, budgetHintCents = null }) {
   const key = profileKey(scenarios);
   const profile = workloadProfile(SCORING_PROFILES[key], key, workload);
   const quiet = scenarios.includes('quiet');
@@ -535,7 +549,7 @@ export function enumerateBuilds(items, { scenarios = [], locked: lockedInput = {
   const igpuLocked = !!lockedInput.GPU?.igpu;
   const audit = [];
   const cpus = cpuCandidates(items, profile, { igpu: igpuOnly || igpuLocked, locked, audit });
-  const gpus = igpuOnly || igpuLocked ? [null] : gpuCandidates(items, profile, { locked, allowIgpu, audit, workload });
+  const gpus = igpuOnly || igpuLocked ? [null] : gpuCandidates(items, profile, { locked, allowIgpu, audit, workload, budgetHint: budgetHintCents });
   const boards = boardCandidates(items, { igpu: igpuOnly || igpuLocked || gpus.includes(null), locked });
   const rams = ramCandidates(items, profile, { locked, workload });
   const ssds = ssdCandidates(items, profile, { locked, workload });
@@ -873,7 +887,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       casesWithCableData: cases.filter(i => i.specs?.gpuCableClearanceMm != null || i.specs?.maxGpuHeightMm != null).length,
       casesWithSystemTest: cases.filter(i => i.specs?.thermalTests?.some(t => t.kind === 'measured')).length };
   })();
-  const { builds: baseBuilds, profile, stats, candidateLog, rebuild, repairPools } = enumerateBuilds(items, { scenarios, locked, maxCostCents: maxCost, igpuOnly: office, allowIgpu: gaming && budgetCents < 500000, workload, lazyChecks: true, accessoryPricing });
+  const { builds: baseBuilds, profile, stats, candidateLog, rebuild, repairPools } = enumerateBuilds(items, { scenarios, locked, maxCostCents: maxCost, igpuOnly: office, allowIgpu: gaming && budgetCents < 500000, workload, lazyChecks: true, accessoryPricing, budgetHintCents: budgetCents });
 
   const plans = [];
   const tierSearch = new Map();
@@ -988,7 +1002,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       const minSaving = Math.max(50000, Math.round(t.target * CPU_GUARD_MIN_SAVING));
       const cpuMetricOf = cpuMetric(profile);
       const alternatives = pool.filter(b => (b.gpu?.id ?? null) === (best.gpu?.id ?? null) && b.igpu === best.igpu && b.cpu.id !== best.cpu.id
-        && best.total - b.total >= minSaving && coreOf(b) >= coreOf(best) * (1 - CPU_GUARD_CORE_LOSS)
+        && b.total < best.total && coreOf(b) >= coreOf(best) * (1 - CPU_GUARD_CORE_LOSS)
         // 只回退一档：替代 CPU 自身性能指标不低于原 CPU 的 75%，不换到上一代平台，主板 PCIe 代数不降
         && (cpuMetricOf(b.cpu) ?? 0) >= (cpuMetricOf(best.cpu) ?? 0) * CPU_GUARD_MIN_CPU_RATIO
         && (!b.cpu.priceFlags?.includes('legacy') || best.cpu.priceFlags?.includes('legacy')) && (!b.board.priceFlags?.includes('legacy') || best.board.priceFlags?.includes('legacy'))
@@ -997,8 +1011,11 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
         && (b.ram.specs.capacityGB ?? 0) >= (best.ram.specs.capacityGB ?? 0) && (b.ssd.specs.capacityGB ?? 0) >= (best.ssd.specs.capacityGB ?? 0)
         // 更高档位的综合评分不低于下一档（档位单调）
         && (!prevBuild || b.score.total >= prevBuild.score.total));
-      if (alternatives.length) {
-        const pick = selectBuild(alternatives, strategy, t.id, t.target);
+      // 2.3.0：先按策略目标在更便宜的组合里选最好的，再看它是否省得够多；原来先按“省 ≥5%”筛选，会跳过评分更高、只省一点的组合，
+      // 落到更弱的配置上（4K 1 万元：9600X → 7500F，跳过了 9500F）
+      const pickCandidate = alternatives.length ? selectBuild(alternatives, strategy, t.id, t.target) : null;
+      if (pickCandidate && best.total - pickCandidate.total >= minSaving) {
+        const pick = pickCandidate;
         cpuValueGuard = { from: best.cpu.name, to: pick.cpu.name, fromTotalCents: best.total, toTotalCents: pick.total, savedCents: best.total - pick.total,
           coreChangePercent: coreOf(best) ? +((coreOf(pick) / coreOf(best) - 1) * 100).toFixed(2) : 0,
           reason: `同一显卡下 ${best.cpu.name} 比 ${pick.cpu.name} 的核心性能（${profile.label}）只高 ${coreOf(pick) ? ((coreOf(best) / coreOf(pick) - 1) * 100).toFixed(2) : '?'}%，却多花 ${yuan(best.total - pick.total)}；没有明确用途收益，不为提高预算使用率而选更贵的 CPU` };
@@ -1088,6 +1105,21 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     if (best.total > t.target) notes.push(`当前有界搜索在本档目标 ${yuan(t.target)} 内未找到完整组合。本次搜索所得最低价替代超出 ${yuan(best.total - t.target)}。`);
     if (unmet(best).length) notes.push(`这个价位达不到${profile.label}的最低要求（${unmet(best).join('、')}），${best.total > t.target ? '此替代同时超预算。' : '当前预算内候选未达到使用要求。'}`);
     const upgrades = strongerOptions(within.filter(b => b.benchmark?.id === best.benchmark?.id && !unmet(b).length), best);
+    // 2.3.0：没有用满预算时说明原因（性价比 / 均衡策略不为花完预算而加钱）
+    let budgetUse = null;
+    if (best.total <= t.target && t.target > 0) {
+      const ratio = +(best.total / t.target).toFixed(2);
+      if (ratio < 0.85) {
+        const blocked = upgrades.filter(u => u.risk.blockingChecks.length);
+        const reason = strategy === 'performance'
+          ? '预算内已没有核心性能更高的完整组合'
+          : !upgrades.length ? `预算内没有核心性能更高的${profile.label}组合，再加钱换不到更强的显卡 / CPU`
+            : blocked.length === upgrades.length ? `预算内更强的组合都需要先核实 ${[...new Set(blocked.flatMap(u => u.risk.blockingChecks))].map(id => CHECK_LABELS[id] ?? id).join('、')}（多为目录缺资料），本策略不为用满预算承担未核实的安全项`
+              : '更强组合多花的钱换来的性能收益较小，本策略按性价比取舍';
+        budgetUse = { ratio, unusedCents: t.target - best.total, reason, suggestion: strategy === 'performance' ? null : '想用满预算：推荐策略选“预算内性能优先”，或展开“预算内升级选项”' };
+        notes.push(`本档只用了目标预算的 ${Math.round(ratio * 100)}%（剩 ${yuan(t.target - best.total)}）：${reason}。${budgetUse.suggestion ?? ''}`);
+      }
+    }
     if (upgrades.length) notes.push(`预算内还有 ${upgrades.length} 个核心性能升级选项。当前方案由 ${strategy === 'performance' ? '性能优先' : strategy === 'value' ? '性价比优先' : '均衡推荐'}策略选出。`);
     const powerLimit = powerLimitPlan(best, rebuild, workload, profile);
     if (riskSearch.result !== 'none') notes.push(riskSearch.result === 'resolved' ? `局部替换消除了全部关键风险：${riskSearch.replacements.map(r => `${r.from} → ${r.to}`).join('；')}。` : riskSearch.result === 'reduced' ? `局部替换减少了关键风险（剩余 ${riskSearch.final.blockingChecks.join('、')}）：${riskSearch.replacements.map(r => `${r.from} → ${r.to}`).join('；')}。` : `关键风险局部替换：${riskSearch.reason ?? '没有可用替代'}。`);
@@ -1129,6 +1161,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
           ? `性能指标更高，仍需核实 ${b.risk.blockingChecks.length} 项关键风险` : '性能指标更高，当前策略更重视成本与整机搭配' })),
       ...(sameAs ? { sameAs } : {}),
       ...(pairing ? { pairing } : {}),
+      ...(budgetUse ? { budgetUse } : {}),
       recommendationStatus, formalRecommendation: recommendationStatus === 'feasible', unmetRequirements: unmet(best), requirementsEvidence: scenarioEvidenceMissing ? 'UNKNOWN' : 'PROXY_OR_MEASURED', workload,
       notes: [...notes, ...(plan.igpu ? ['核显方案：不配独立显卡，用 CPU 自带核显。'] : []),
         `价格为参考价估算，不是报价。综合评分按“${profile.label}”的权重计算（${SCORING_VERSION}），只用于在候选之间比较，不代表实际帧数或 AI 吞吐。`] });
@@ -1165,6 +1198,8 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
   return { plans, meta: { generatedAt, softwareVersion: SOFTWARE_VERSION, dataSnapshotId, profile: key, workload, strategy, stats, candidateLog, gpuAlternatives,
     productStatusFilter: { allowUsed, allowModified, excluded: excludedByStatus.filter(i => ['CPU', 'GPU'].includes(i.category)).map(i => ({ id: i.id, name: i.name, status: statusOf(i), reason: i.productStatusReason ?? productStatus(i).reason })) }, elapsedMs: Math.round(performance.now() - started), scoringVersion: SCORING_VERSION, exportedAt: new Date().toISOString() } };
 }
+
+const CHECK_LABELS = { gpuCable: '显卡 16pin 供电线空间', cpuCooling: 'CPU 持续散热', caseAirflow: '机箱风道与热负载', gpuPower: '显卡供电接口', psu12v: '电源 12V 输出', gpuHeight: '显卡高度', gpuLength: '显卡长度' };
 
 // 2.2.5：CPU 价值守卫参数——核心性能损失 <1%、节省 ≥ 本档预算 5%（至少 ¥500）
 const CPU_GUARD_CORE_LOSS = 0.01;
