@@ -865,6 +865,14 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
   const maxTarget = Math.max(...tiers.map(t => t.target));
   // 剪枝上限放宽到最高目标的 1.6 倍（至少 ¥6,000）：严格预算时也要找到“最低可行配置”，才能告诉用户差多少
   const maxCost = Math.max(maxTarget * 1.6, 600000, ...tiers.map(t => (Number.isFinite(t.limit) ? t.limit : 0)));
+  // 2.3.0：目录层面的散热 / 机箱证据覆盖（用于说明阻断项是否是数据缺口）
+  const evidenceGaps = (() => {
+    const coolers = items.filter(i => i.category === 'COOLER'); const cases = items.filter(i => i.category === 'CASE');
+    const measured = coolers.flatMap(i => (i.specs?.thermalTests ?? []).filter(t => t.kind === 'measured' && t.sourceUrl).map(t => t.powerWatts ?? 0));
+    return { coolers: coolers.length, measuredCoolerMaxW: measured.length ? Math.max(...measured) : 0, cases: cases.length,
+      casesWithCableData: cases.filter(i => i.specs?.gpuCableClearanceMm != null || i.specs?.maxGpuHeightMm != null).length,
+      casesWithSystemTest: cases.filter(i => i.specs?.thermalTests?.some(t => t.kind === 'measured')).length };
+  })();
   const { builds: baseBuilds, profile, stats, candidateLog, rebuild, repairPools } = enumerateBuilds(items, { scenarios, locked, maxCostCents: maxCost, igpuOnly: office, allowIgpu: gaming && budgetCents < 500000, workload, lazyChecks: true, accessoryPricing });
 
   const plans = [];
@@ -1055,7 +1063,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     }
     search.winner = best;
     // 2.3.0：CPU 与显卡搭配评估（只解释取舍，不改变选择）：本档预算内、满足用途要求的组合中，把预算挪给 CPU / 显卡各会怎样
-    const pairing = assessPairing({ best, pool: (within.some(b => !unmet(b).length) ? within.filter(b => !unmet(b).length) : within), profile, key, objective: b => selectionValue(b, strategy, t.id, t.target), finalists: new Set(pool) });
+    const pairing = assessPairing({ best, pool: (within.some(b => !unmet(b).length) ? within.filter(b => !unmet(b).length) : within), profile, key, objective: b => selectionValue(b, strategy, t.id, t.target), finalists: new Set(pool), gaps: evidenceGaps });
     const notes = [];
     let sameAs;
     // 分别搜索各档，只有独立选出的结果相同才复用提示。
@@ -1171,6 +1179,13 @@ const CPU_GUARD_MIN_CPU_RATIO = 0.75;
 function structuralRisks(best, samePool, items, workload) {
   const out = [];
   const ids = best.risk.blockingChecks;
+  if (ids.includes('cpuCooling')) {
+    const w = sustainedPower(best.cpu.specs, best.board.specs, workload);
+    const coolers = items.filter(i => i.category === 'COOLER');
+    const covering = coolers.filter(i => (i.specs?.thermalTests ?? []).some(t => t.kind === 'measured' && t.sourceUrl && t.powerWatts >= w));
+    if (!covering.length) out.push({ check: 'cpuCooling', kind: 'data-gap', cpuWatts: w, coolers: coolers.length, coolersWithCoveringTest: 0,
+      detail: `CPU 持续约 ${w}W：目录 ${coolers.length} 款散热器都没有覆盖该功耗的实测（厂商标称只按 ≤200W 采用），更换散热器无法消除；可按降功耗方案运行，或补充散热器实测资料。` });
+  }
   if (ids.includes('caseAirflow') && best.gpu) {
     const gpuW = gpuPowerWatts(best.gpu.specs) ?? 0;
     const cpuWs = [best, ...samePool].map(b => sustainedPower(b.cpu.specs, b.board.specs, workload)).filter(w => w > 0);

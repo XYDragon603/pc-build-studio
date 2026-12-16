@@ -83,7 +83,22 @@ export function evidenceFor(profile, build) {
  * 搭配评估。best：已选出的整机；pool：本档预算内的完整候选（已通过兼容检查）；objective：当前策略的目标函数。
  * 返回 null 表示用途不涉及独显（办公 / 核显方案）。
  */
-export function assessPairing({ best, pool, profile, key, objective, finalists = null }) {
+/**
+ * 阻断项是否是目录层面的数据缺口（2.3.0 散热与机箱复核）：换任何同类配件都无法消除时，说明原因，避免误以为是这件配件本身的问题。
+ * gaps：{ coolers, measuredCoolerMaxW, cases, casesWithCableData }（由推荐引擎按本次候选目录统计）
+ */
+export function gapNote(check, alt, gaps) {
+  if (!gaps) return '';
+  if (check === 'cpuCooling') {
+    const w = alt.cpu?.specs?.maxPowerWatts;
+    if (!(gaps.measuredCoolerMaxW >= w)) return `目录 ${gaps.coolers} 款散热器没有覆盖 ${w ?? '该'}W 的实测（厂商标称只按 ≤200W 采用），换任何散热器都无法确认，只能按降功耗方案运行`;
+  }
+  if (check === 'gpuCable' && gaps.casesWithCableData === 0) return `目录 ${gaps.cases} 款机箱都没有公布 16pin 供电线空间，属于数据缺口，需实测侧板空间`;
+  if (check === 'caseAirflow' && gaps.casesWithSystemTest === 0) return `目录机箱都没有整机持续温度实测，>600W 负载只能靠实测确认`;
+  return '';
+}
+
+export function assessPairing({ best, pool, profile, key, objective, finalists = null, gaps = null }) {
   if (!best?.cpu || !best.gpu || best.igpu) return null;
   const m = pairingMetrics(profile);
   if (!m.gpu) return null;
@@ -116,7 +131,8 @@ export function assessPairing({ best, pool, profile, key, objective, finalists =
     const newBlocks = alt.risk.blockingChecks.filter(c => !best.risk.blockingChecks.includes(c));
     // 未选原因按影响大小排序：新增关键待核实项 → 核心性能下降 → 综合评分下降 → 成本
     const higher = objective(alt) > objective(best);
-    const why = newBlocks.length ? `会新增关键待核实项（${newBlocks.join('、')}），推荐优先选不增加安全风险的组合`
+    const gapText = newBlocks.map(c => gapNote(c, alt, gaps)).filter(Boolean).join('；');
+    const why = newBlocks.length ? `会新增关键待核实项（${newBlocks.join('、')}），推荐优先选不增加安全风险的组合${gapText ? `。${gapText}` : ''}`
       : higher ? (finalists && !finalists.has(alt)
         ? '未进入最终比较：跨档不回退规则要求不低于下一档已选的显卡指标（剪辑另要求内存容量不降）'
         : '当前策略目标更高，但最终被安全优先或 CPU 价值守卫等规则替换')
