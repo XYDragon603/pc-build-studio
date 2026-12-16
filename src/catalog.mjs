@@ -96,8 +96,13 @@ function addZol(items, zolItems) {
 const brief = ({ rawParams, ...item }) => item;
 
 /** 读取 ZOL 参考价历史（import-zol.mjs --prices 追加），按目录 ID 分组 */
-function readPriceHistory(directory) {
+function readPriceHistory(directory, batches = []) {
   const byId = new Map();
+  // 工作台批次与参考价一次写入，撤销时同步移除对应的走势记录。
+  for (const batch of batches) for (const row of batch.rows) {
+    const entry = { id: row.id, cents: row.cents, previousCents: row.before, at: batch.at };
+    byId.set(row.id, [...(byId.get(row.id) ?? []), entry]);
+  }
   if (directory === null) return byId;
   let text = '';
   try { text = readFileSync(join(directory, 'zol-price-history.jsonl'), 'utf8'); }
@@ -593,7 +598,7 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
     .map(item => invalidateSpecs(item, patchView.invalidated.get(item.id)))
     .concat(patchView.added.map(item => ({ aliases: [], partNumbers: [], ...item })))
     .filter(item => !notForDesktop(item))
-    .map(item => item.category === 'CPU' && WORKSTATION_CPU.test(item.name) ? { ...item, workstation: true } : item)))))), readPriceHistory(directory))
+    .map(item => item.category === 'CPU' && WORKSTATION_CPU.test(item.name) ? { ...item, workstation: true } : item)))))), readPriceHistory(directory, zol.collectionHistory))
     .map(item => {
       const status = productStatus(item);
       return {

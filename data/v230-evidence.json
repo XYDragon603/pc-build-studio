@@ -1,0 +1,97 @@
+{
+  "id": "v230-evidence-20261216",
+  "records": [
+    {
+      "op": "UPDATE",
+      "component_id": "zol-1654621",
+      "category": "MOTHERBOARD",
+      "manufacturer_model": "精粤B760M GAMING D4",
+      "field_path": "specs.m2Summary",
+      "old_value": null,
+      "new_value": {
+        "count": 2,
+        "protocols": [
+          "NVME"
+        ],
+        "gen": 4
+      },
+      "source_url": "https://jginyue.com.cn/index/Article/show/cat_id/22/id/13",
+      "source_type": "manufacturer",
+      "observed_at": "2026-12-16",
+      "verified_at": "2026-12-16",
+      "confidence": "high",
+      "verification_status": "verified",
+      "notes": "官网存储规格确认两条 NVMe 4.0。通道数、上游来源、共享和 SATA 兼容性未证实。"
+    },
+    {
+      "op": "UPDATE",
+      "component_id": "zol-1654621",
+      "category": "MOTHERBOARD",
+      "manufacturer_model": "精粤B760M GAMING D4",
+      "field_path": "specs.memoryOcMaxMTs",
+      "old_value": null,
+      "new_value": 4800,
+      "source_url": "https://jginyue.com.cn/index/Article/show/cat_id/22/id/13",
+      "source_type": "manufacturer",
+      "observed_at": "2026-12-16",
+      "verified_at": "2026-12-16",
+      "confidence": "high",
+      "verification_status": "verified",
+      "notes": "G2 模式 XMP 标注上限，G1 为 4200。不能作为非超频上限或稳定性保证。"
+    },
+    {
+      "op": "UPDATE",
+      "component_id": "zol-1544296",
+      "category": "MOTHERBOARD",
+      "manufacturer_model": "铭瑄 MS-挑战者B450M",
+      "field_path": "specs.m2Summary",
+      "old_value": null,
+      "new_value": {
+        "count": 1,
+        "protocols": [
+          "NVME",
+          "SATA"
+        ]
+      },
+      "source_url": "https://www.maxsun.com.cn/2023/0322/5946.html",
+      "source_type": "manufacturer",
+      "observed_at": "2026-12-16",
+      "verified_at": "2026-12-16",
+      "confidence": "high",
+      "verification_status": "verified",
+      "notes": "官网仅确认单槽支持 SATA 和 NVMe。代数、通道数和处理器限制未确认。"
+    },
+    {
+      "op": "UPDATE",
+      "component_id": "zol-1949849",
+      "category": "GPU",
+      "manufacturer_model": "XFX讯景RADEON RX 6750 GRE海外版",
+      "field_path": "specs.manufacturerSku",
+      "old_value": null,
+      "new_value": "RX-675GRE12P",
+      "source_url": "https://www.xfx.com.cn/graphic_cards/rx-6750gre-12gb-%E6%B5%B7%E5%A4%96%E7%89%88/",
+      "source_type": "manufacturer",
+      "observed_at": "2026-12-16",
+      "verified_at": "2026-12-16",
+      "confidence": "high",
+      "verification_status": "verified",
+      "notes": "12GB 海外版三风扇，2560 流处理器、双 8pin，区别于 10GB 版本。"
+    },
+    {
+      "op": "UNRESOLVED",
+      "component_id": "zol-1949849",
+      "category": "GPU",
+      "manufacturer_model": "XFX讯景RADEON RX 6750 GRE海外版",
+      "field_path": "specs.boardPowerWatts",
+      "old_value": null,
+      "new_value": null,
+      "source_url": "https://www.xfx.com.cn/graphic_cards/rx-6750gre-12gb-%E6%B5%B7%E5%A4%96%E7%89%88/",
+      "source_type": "manufacturer",
+      "observed_at": "2026-12-16",
+      "verified_at": null,
+      "confidence": "low",
+      "verification_status": "unresolved",
+      "notes": "设计功耗 186W 未明确为整卡功耗，600W 为建议电源，均不填入整卡功耗。"
+    }
+  ]
+}

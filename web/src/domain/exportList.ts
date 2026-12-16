@@ -29,13 +29,13 @@ export function buildMarkdown(b: Build, demo: boolean): string {
     ...SLOTS.map(({ id, label }) => {
       const s = b.slots[id];
       return s.part
-        ? `| ${label} | ${s.part.name} | ${s.part.spec || '—'} | ${price(s.part.priceCents, s.part.priceSource === 'estimate')} | ${SOURCE_TEXT[s.part.priceSource] ?? '—'} | ${s.locked ? '是' : ''} |`
+        ? `| ${label} | ${s.part.name} | ${s.part.spec || '—'} | ${price(s.part.priceCents, s.part.priceSource === 'estimate')} | ${s.part.priceSource === 'historical' && s.part.priceEvidence?.level === 'paid_order' ? '历史订单实付' : SOURCE_TEXT[s.part.priceSource] ?? '—'} | ${s.locked ? '是' : ''} |`
         : `| ${label} | 待选择 | — | — | — | |`;
     }),
     ...b.custom.map(c => `| ${c.origin === 'auto-accessory' ? '必需附件' : '自定义'} | ${c.name}${c.quantity && c.quantity > 1 ? ` ×${c.quantity}` : ''} | ${c.spec || '—'} | ${price(c.priceCents, c.priceSource === 'estimate')}${c.unitPriceCents != null && c.quantity && c.quantity > 1 ? `（单价 ${formatYuan(c.unitPriceCents)}）` : ''} | ${SOURCE_TEXT[c.priceSource ?? 'manual'] ?? '—'} | |`),
     ...PERIPHERALS.flatMap(({ id, label }) => {
       const part = b.slots[id]?.part;
-      return part ? [`| ${label}（外设） | ${part.name} | ${part.spec || '—'} | ${price(part.priceCents, part.priceSource === 'estimate')} | ${SOURCE_TEXT[part.priceSource] ?? '—'} | ${b.slots[id].locked ? '是' : ''} |`] : [];
+      return part ? [`| ${label}（外设） | ${part.name} | ${part.spec || '—'} | ${price(part.priceCents, part.priceSource === 'estimate')} | ${part.priceSource === 'historical' && part.priceEvidence?.level === 'paid_order' ? '历史订单实付' : SOURCE_TEXT[part.priceSource] ?? '—'} | ${b.slots[id].locked ? '是' : ''} |`] : [];
     }),
     '',
     `**已选合计 ${formatYuan(t.grandTotalCents)}** · ${t.remainingCents >= 0 ? `剩余预算 ${formatYuan(t.remainingCents)}` : `超出预算 ${formatYuan(-t.remainingCents)}`}`,

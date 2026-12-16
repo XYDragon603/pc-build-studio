@@ -157,7 +157,7 @@ function normalizePart(value) {
 // 2.2.5：价格来源与配件来源。auto-accessory = 推荐生成的必需附件（估算单价 × 数量），user = 用户手动添加，catalog = 目录配件，placeholder = 核显 / 原装散热占位
 const PRICE_SOURCES = ['manual', 'demo', 'estimate', 'verified', 'historical', 'placeholder'];
 const PART_ORIGINS = ['catalog', 'auto-accessory', 'user', 'placeholder'];
-const EVIDENCE_LEVELS = ['verified_quote', 'user_quote', 'reference', 'estimate', 'suspect', 'none'];
+const EVIDENCE_LEVELS = ['verified_quote', 'paid_order', 'user_quote', 'reference', 'estimate', 'suspect', 'none'];
 
 function priceRange(value) {
   if (!Array.isArray(value) || value.length !== 2) throw invalid('part.priceRangeCents 必须为 [下限, 上限]');

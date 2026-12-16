@@ -16,6 +16,8 @@ import { appendFile, mkdir, open, readdir, readFile, stat, unlink, writeFile } f
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { parseRamCapacity, ramSummary } from '../src/ram-capacity.mjs';
+export { parseRamCapacity };
 import { LocalStore } from '../src/store.mjs';
 
 const ORIGIN = 'https://detail.zol.com.cn';
@@ -114,14 +116,27 @@ class NetworkError extends Error {}
 let lastRequestAt = 0;
 let networkRequests = 0;
 
-async function fetchPage(url, cacheName, { refresh = false } = {}) {
-  const cacheFile = path.join(CACHE_DIR, cacheName);
+export async function readPricePage({ category, page, order, offline }, directory) {
+  if (!Object.hasOwn(CATEGORIES, category) || !Number.isInteger(page) || page < 1 || page > 100 ||
+      !['hot', 'default'].includes(order) || typeof offline !== 'boolean') throw new Error('请选择有效类别、排序和页码（1–100）');
+  const { url, cacheName } = listPage(CATEGORIES[category].slug, page, order);
+  const cacheDir = path.join(directory, 'zol-cache');
+  const result = await fetchPage(url, cacheName, { cacheDir, refresh: !offline, offline });
+  if (!result.html) throw new Error('列表读取失败，HTTP ' + result.status);
+  const listings = parseList(result.html);
+  if (!listings.length) throw new Error('此页没有可识别的商品，未更新目录');
+  return { url, listings, fetchedAt: result.fetchedAt, cached: result.cached };
+}
+
+async function fetchPage(url, cacheName, { refresh = false, cacheDir = CACHE_DIR, offline = false } = {}) {
+  const cacheFile = path.join(cacheDir, cacheName);
   if (!refresh) {
     try {
       const [body, info] = await Promise.all([readFile(cacheFile), stat(cacheFile)]);
       return { html: decode(body), cached: true, fetchedAt: info.mtime.toISOString() };
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      if (offline) throw new Error('本地没有这一页的缓存，请更换页码或选择联网采集');
     }
   }
   const wait = lastRequestAt + delayMs - Date.now();
@@ -144,7 +159,7 @@ async function fetchPage(url, cacheName, { refresh = false } = {}) {
   if (body.length > 3 * 1024 * 1024) throw new Error(`页面过大：${url}`);
   const html = decode(body);
   if (/验证码|访问过于频繁|安全验证/.test(html) && html.length < 20000) throw new Blocked('ZOL 返回验证页，已停止');
-  await mkdir(CACHE_DIR, { recursive: true });
+  await mkdir(cacheDir, { recursive: true });
   await writeFile(cacheFile, body);
   return { html, cached: false, fetchedAt: new Date().toISOString() };
 }
@@ -317,30 +332,15 @@ function boardSummary(specs) {
   return [specs.socket, specs.chipset, specs.memoryType, specs.formFactor].filter(Boolean).join(' · ');
 }
 
-/** “套装（2×16GB）” → { capacityGB: 32, modules: 2 }；“16GB” → { 16, 1 } */
-export function parseRamCapacity(value) {
-  const t = String(value ?? '');
-  const kit = t.match(/(\d+)\s*[×xX*]\s*(\d+)\s*G/);
-  if (kit) return { modules: Number(kit[1]), capacityGB: Number(kit[1]) * Number(kit[2]) };
-  const single = t.match(/(\d+)\s*G/);
-  return single ? { modules: 1, capacityGB: Number(single[1]) } : {};
-}
-
-function ramSpecs(p) {
-  const { modules, capacityGB } = parseRamCapacity(p['容量描述'] ?? p['内存容量']);
+function ramSpecs(p, name) {
   return {
     memoryType: (p['内存类型'] ?? '').match(/DDR\d/i)?.[0].toUpperCase(),
-    capacityGB,
-    modules,
+    ...parseRamCapacity(p['容量描述'] ?? p['内存容量'], name),
     speedMTs: num(p['内存带宽']) ?? num(p['内存主频']),
     casLatency: num(p['CL延迟']),
   };
 }
 
-function ramSummary(specs) {
-  return [specs.memoryType, specs.capacityGB && `${specs.capacityGB}GB${specs.modules > 1 ? `（${specs.modules} 条）` : ''}`,
-    specs.speedMTs && `${specs.speedMTs} MT/s`, specs.casLatency && `CL${specs.casLatency}`].filter(Boolean).join(' · ');
-}
 
 function psuSpecs(p) {
   // 按外形尺寸判断规格：ATX 为 150×86，SFX 高约 63.5mm
@@ -488,7 +488,7 @@ const normalize = value => (value ?? '').normalize('NFKC').toLowerCase().replace
 function toRecord(listing, parsed, cat = category) {
   const conf = CATEGORIES[cat];
   const { params, englishName, brand } = parsed;
-  const specs = Object.fromEntries(Object.entries(conf.specs(params)).filter(([, v]) => v !== undefined));
+  const specs = Object.fromEntries(Object.entries(conf.specs(params, listing.name)).filter(([, v]) => v !== undefined));
   const mpn = params['产品型号']?.trim() || null;
   const manufacturer = brand ? (BRANDS[brand] ?? brand) : null;
   const summary = conf.summary(specs);
@@ -709,6 +709,7 @@ async function main() {
 
   const items = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
   await store.write('zol-catalog.json', {
+    ...previous,
     attribution: {
       name: '中关村在线产品库', url: ORIGIN, use: '个人非商业使用，不对外分发',
       notes: '参数为站点众包维护，可能有误；参考价不是实时价格，不能作为报价。',

@@ -40,7 +40,7 @@ const NAV = [
   { view: 'editor', icon: PencilLine, label: '配置编辑' },
   { view: 'plans', icon: Folder, label: '我的方案' },
   { view: 'catalog', icon: LayoutGrid, label: '配件库' },
-  { view: 'prices', icon: Tags, label: '价格管理' },
+  { view: 'prices', icon: Tags, label: '价格与规格' },
 ] as const;
 
 export default function NextApp() {
@@ -296,7 +296,7 @@ export default function NextApp() {
           onLoad={loadPlan} onDelete={removePlan} onResume={resume} onNew={() => navigate('home')}
           onBackup={backupPlans} onRestore={restorePlans}
         />}
-        {view === 'prices' && <PriceManager onToast={setToast} />}
+        {view === 'prices' && <PriceManager onToast={setToast} onChanged={() => setGeneration(null)} />}
         {view === 'catalog' && (
           <div className="nx-page nx-catalog">
             <header className="nx-page-head"><h1>配件库</h1><p className="nx-muted">筛选型号、比较规格和估算价</p></header>

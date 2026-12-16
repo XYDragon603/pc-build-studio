@@ -1,3 +1,4 @@
+import { planPrices, reviewChecks } from '../domain/planPrices';
 import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Crown, Gauge, Leaf, Pencil, Rocket, SearchX, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PlanResult, ScorePart } from '../api/client';
@@ -81,8 +82,9 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
   const summary = useMemo(() => compatSummary(buildChecks(planToBuild(plan, budgetCents, scenarios))), [plan, budgetCents, scenarios]);
   const diff = plan.targetCents - plan.totalCents;
   const notes = plan.notes.filter(n => !n.startsWith('价格为参考价估算'));
-  const userPriced = plan.picks.filter(p => p.item.priceSource === 'user').length;
-  const stalePriced = plan.picks.filter(p => p.item.priceStale).length;
+  const prices = planPrices(plan);
+  const review = reviewChecks(plan.compatibility);
+  const urgent = review.filter(c => c.urgent);
   const StatusIcon = summary.level === 'ok' ? CheckCircle2 : summary.level === 'warn' ? AlertTriangle : XCircle;
 
   return (
@@ -129,9 +131,24 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
         </p>
       )}
       {plan.recommendationStatus && <p className="nx-muted">{{ feasible: '已确认可行推荐', conditional: '条件通过，需满足指定条件', verification_required: '数据不足，待核实方案', degraded: '未达到最低使用需求的降级方案', over_budget_alternative: '超预算替代方案', infeasible: '无可行推荐' }[plan.recommendationStatus]}</p>}
-      {(userPriced > 0 || stalePriced > 0) && <p className="nx-plan-budget" title="价格来源：我的价格来自“价格管理”里的记录，其余为中关村参考价或估算（非实时）">
-        {userPriced > 0 && `${userPriced} 件用我的价格`}{userPriced > 0 && stalePriced > 0 && ' · '}{stalePriced > 0 && <span className="nx-stale">{stalePriced} 件价格超过有效期</span>}
-      </p>}
+      {review.length > 0 && <details className="nx-notes nx-review">
+        <summary>装机前核对 · {review.length} 项{urgent.length > 0 && <strong>优先核对 {urgent.map(c => c.label).join('、')}</strong>}</summary>
+        <ul>{review.map((c, i) => <li key={c.id + i}>
+          <b>{c.label} · {c.state}</b>
+          <div>{c.required_action || c.detail}</div>
+        </li>)}</ul>
+      </details>}
+      {prices.items.length > 0 && <details className="nx-plan-budget">
+        <summary style={{ cursor: 'pointer' }}>
+          {prices.paid > 0 && '历史实付 ' + prices.paid + ' 件 · '}已核实报价 {prices.verified}/{prices.items.length} 件
+          {prices.verified < prices.items.length && <span className="nx-stale"> · {prices.items.length - prices.verified} 件待核价</span>}
+          {prices.estimatedExtras.length > 0 && ' · 另含附件估算'}
+        </summary>
+        <p className="nx-muted">含已选外设，附件另计。已核实报价中有 {prices.inStock} 件录入时标为有货，购买前请复查价格与库存。</p>
+        <ul>{prices.items.map(i => <li key={i.id}>{i.name} · {i.label}{i.date && ' · ' + i.date}</li>)}
+          {prices.estimatedExtras.map(c => <li key={c.id}>{c.name} · 估算 {formatYuan(c.priceCents)}</li>)}
+        </ul>
+      </details>}
       {plan.corePerformance?.benchmark && <p className="nx-muted"><a href={plan.corePerformance.benchmark.sourceUrl} target="_blank" rel="noreferrer">{plan.corePerformance.benchmark.title ?? plan.corePerformance.benchmark.game ?? plan.corePerformance.benchmark.id}</a> · {plan.corePerformance.benchmark.value} {plan.corePerformance.benchmark.unit}</p>}
       {plan.corePerformance?.proxy && plan.corePerformance.metric != null && <p className="nx-muted">{plan.corePerformance.proxy} {plan.corePerformance.metric} · 性能代理</p>}
       {plan.assessment && <ul className="nx-plan-reasons">
@@ -139,6 +156,7 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
         <li>安装 {plan.assessment.physical} · 安全 {plan.assessment.safety}{plan.assessment.needsConfirmation ? ' · 需核对' : ''}</li>
         {plan.unmetRequirements?.length ? <li>未达到 {plan.unmetRequirements.join('、')}</li> : null}
       </ul>}
+      {plan.pairing && <PairingBlock pairing={plan.pairing} />}
       {plan.upgrades?.length ? <details className="nx-notes"><summary>预算内升级选项</summary><ul>{plan.upgrades.map(option => (
         <li key={option.picks.map(p => p.item.id).join('|')}>
           {option.picks.find(p => p.slot === 'GPU')?.item.name ?? option.picks[0]?.item.name} · {formatYuan(option.totalCents)} · {option.compatibility?.overall}
@@ -176,5 +194,29 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
         <Pencil size={16} /> 编辑这套
       </button>
     </article>
+  );
+}
+
+const signed = (v: number | null) => (v == null ? '无法比较' : `${v > 0 ? '+' : ''}${v}%`);
+const BALANCE_TEXT: Record<string, string> = { matched: '搭配均衡', 'cpu-limited': 'CPU 偏弱', 'cpu-surplus': 'CPU 偏强', unknown: '无法判断' };
+
+/** CPU 与显卡搭配：用途侧重、是否匹配、同预算换件收益、跑分依据（代理 / 缺失时明确标注） */
+function PairingBlock({ pairing }: { pairing: NonNullable<PlanResult['pairing']> }) {
+  const { current, balance, alternatives, evidence, useCase } = pairing;
+  return (
+    <details className="nx-notes nx-pairing">
+      <summary>CPU 与显卡搭配{balance ? ` · ${BALANCE_TEXT[balance.status]}` : ''}{evidence.proxy ? ' · 代理估算' : ''}</summary>
+      <p>{current.cpu}（{current.cpuLabel} {current.cpuMetric ?? '缺失'}）+ {current.gpu}（{current.gpuLabel} {current.gpuMetric ?? '缺失'}）</p>
+      {useCase && <p className="nx-muted">{useCase.text}</p>}
+      {balance && <p>{balance.detail}</p>}
+      {alternatives.length > 0 ? <ul>{alternatives.map(a => (
+        <li key={a.id}>
+          <strong>{a.label}</strong>：{a.cpu} + {a.gpu}，总价{a.deltaCents >= 0 ? '多' : '少'} {formatYuan(Math.abs(a.deltaCents))}；
+          {current.cpuLabel} {signed(a.cpuChangePercent)}、{current.gpuLabel} {signed(a.gpuChangePercent)}，核心性能 {signed(a.coreChangePercent)}
+          <p className="nx-muted">未选原因：{a.why}</p>
+        </li>
+      ))}</ul> : <p className="nx-muted">本档预算内没有可比较的其他 CPU / 显卡组合。</p>}
+      <p className="nx-muted small">比较了 {pairing.pairsCompared} 个预算内组合。{evidence.notes.join('；')}</p>
+    </details>
   );
 }

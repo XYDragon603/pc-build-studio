@@ -86,6 +86,8 @@ test('价格 API：新增、导入逐行报错、导出、删除、目录按模�
 
   const listed = await call('/prices?componentId=zol-cpu-a');
   assert.equal(listed.data.records.length, 2);
+  assert.equal(listed.data.records[0].audit.level, 'user_quote');
+  assert.equal((await call('/prices/export')).data.records[0].audit, undefined);
   const exported = await call('/prices/export?format=csv');
   assert.match(exported.type, /text\/csv/);
   assert.equal(parseCsv(exported.text).length, 2);

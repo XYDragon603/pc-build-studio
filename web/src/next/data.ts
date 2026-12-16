@@ -147,3 +147,5 @@ export function useCatalogItems(ids: (string | null | undefined)[]): Record<stri
   }, [key]);
   return items;
 }
+
+export function clearCatalogCache() { itemCache.clear(); }

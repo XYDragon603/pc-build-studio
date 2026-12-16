@@ -1,3 +1,4 @@
+import { ComparePrice } from './ComparePrice';
 import { ArrowDownUp, Check, ChevronDown, Circle, Loader2, Plus, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogItem } from '../api/client';
@@ -152,6 +153,7 @@ export function PartPicker({ slot, build, onClose, onPick, onIntegrated, onCateg
         </div>
         {!onCategory && (
           <div className="nx-picker-footer">
+            {selected && <ComparePrice part={selected} />}
             {selected && previewTotal ?
               <div className="nx-pick-preview">
                 <div><span>更换后预计总价</span><strong>{formatYuan(previewTotal.totalCents)}</strong></div>

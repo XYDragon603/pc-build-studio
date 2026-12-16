@@ -1,47 +1,114 @@
-// 方案计算调度（2.2.5）：推荐计算是同步的 CPU 密集任务（数秒到十余秒），在主线程运行时，本地服务在此期间无法响应
-// 换件列表、草稿保存等其他请求。这里把计算放到一个常驻工作线程，按顺序处理；工作线程异常退出时，未完成的请求报错，下次请求自动重建。
-// inline: true 时在当前线程直接计算（工作线程不可用的环境或调试用）。
 import { Worker } from 'node:worker_threads';
 import { ApiError } from './api-error.mjs';
 import { recommendPlansWithMeta } from './recommend.mjs';
 
-export function createPlanRunner({ inline = false } = {}) {
-  let worker = null;
-  let seq = 0;
-  const pending = new Map();
-  const failAll = error => {
-    for (const { reject } of pending.values()) reject(error);
-    pending.clear();
-  };
-  const start = () => {
-    worker = new Worker(new URL('./plan-worker.mjs', import.meta.url));
-    // 不阻止进程退出（服务关闭后测试 / 桌面程序可以正常结束）
-    worker.unref();
-    worker.on('message', ({ id, result, error }) => {
-      const job = pending.get(id);
-      if (!job) return;
-      pending.delete(id);
-      if (error) job.reject(error.status ? new ApiError(error.status, error.code, error.message) : new Error(error.message));
-      else job.resolve(result);
+// 只向线程发送当前任务，等待中的任务可以直接撤销。调用方提供包含目录和价格状态的缓存键。
+export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, capacity = 6 } = {}) {
+  const jobs = new Map();
+  const cache = new Map();
+  let worker, active, closed = false, seq = 0;
+
+  function finish(job, error, result) {
+    if (active !== job) return;
+    active = null;
+    jobs.delete(job.key);
+    const computeMs = Math.round(performance.now() - job.started);
+    if (!error && job.cacheable && capacity > 0) {
+      if (cache.size >= capacity) cache.delete(cache.keys().next().value);
+      cache.set(job.key, { result, expires: performance.now() + ttlMs });
+    }
+    for (const sub of job.subs) {
+      sub.detach();
+      if (error) sub.reject(error);
+      else sub.resolve(withTiming(result, sub.status, job.queueMs, computeMs));
+    }
+    pump();
+  }
+
+  function withTiming(result, status, queueMs, computeMs) {
+    const copy = structuredClone(result);
+    copy.meta.scheduler = { status, queueMs, computeMs };
+    return copy;
+  }
+
+  function start() {
+    const w = new Worker(new URL('./plan-worker.mjs', import.meta.url));
+    worker = w;
+    w.unref();
+    w.on('message', ({ id, result, error }) => {
+      if (worker !== w || active?.id !== id) return;
+      finish(active, error && (error.status ? new ApiError(error.status, error.code, error.message) : new Error(error.message)), result);
     });
-    worker.on('error', error => { worker = null; failAll(error); });
-    worker.on('exit', code => { worker = null; if (pending.size) failAll(new Error(`方案计算线程意外退出（${code}）`)); });
-  };
-  return {
-    run(items, options) {
-      if (inline) return Promise.resolve().then(() => recommendPlansWithMeta(items, options));
+    const failed = error => {
+      if (worker !== w) return;
+      worker = null;
+      if (active) finish(active, error);
+    };
+    w.on('error', failed);
+    w.on('exit', code => failed(new Error(`方案计算线程意外退出（${code}）`)));
+  }
+
+  function pump() {
+    if (closed || active || !jobs.size) return;
+    const job = active = jobs.values().next().value;
+    job.started = performance.now();
+    job.queueMs = Math.round(job.started - job.created);
+    const { id, items, options } = job;
+    if (inline) {
+      Promise.resolve().then(() => recommendPlansWithMeta(items, options))
+        .then(result => finish(job, null, result), error => finish(job, error));
+      return;
+    }
+    try {
       if (!worker) start();
-      const id = ++seq;
+      worker.postMessage({ id, items, options });
+    } catch (error) { finish(job, error); }
+  }
+
+  return {
+    async run(items, options, { key = Symbol(), signal } = {}) {
+      if (closed) throw new Error('服务已关闭');
+      signal?.throwIfAborted();
+      const hit = cache.get(key);
+      if (hit?.expires > performance.now()) return withTiming(hit.result, 'hit', 0, 0);
+      cache.delete(key);
+      let job = jobs.get(key);
+      const status = job ? 'joined' : 'miss';
+      if (!job) {
+        if (jobs.size >= maxJobs) throw new ApiError(429, 'PLAN_BUSY', '生成方案的请求较多，请稍后重试');
+        job = { key, cacheable: typeof key === 'string', id: ++seq, items, options, created: performance.now(), subs: new Set() };
+        jobs.set(key, job);
+      }
       return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject });
-        worker.postMessage({ id, items, options });
+        const sub = { resolve, reject, status, detach: () => signal?.removeEventListener('abort', cancel) };
+        function cancel() {
+          sub.detach();
+          job.subs.delete(sub);
+          reject(signal.reason);
+          if (job.subs.size) return;
+          jobs.delete(key);
+          if (active === job) {
+            active = null;
+            void worker?.terminate();
+            worker = null;
+            pump();
+          }
+        }
+        job.subs.add(sub);
+        signal?.addEventListener('abort', cancel, { once: true });
+        pump();
       });
     },
-    close() {
-      const w = worker;
-      worker = null;
-      failAll(new Error('服务已关闭'));
-      return w ? w.terminate() : Promise.resolve();
+    async close() {
+      closed = true;
+      active = null;
+      for (const job of jobs.values()) for (const sub of job.subs) {
+        sub.detach();
+        sub.reject(new Error('服务已关闭'));
+      }
+      jobs.clear();
+      cache.clear();
+      await worker?.terminate();
     },
   };
 }

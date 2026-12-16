@@ -1,3 +1,9 @@
+import { reviewBatch, reviewReason } from './shop-review.mjs';
+import { offerScope } from './shop-price.mjs';
+import { tracking, saveWatch } from './deal-tracking.mjs';
+import { recentDeals, refreshDeals } from './public-deals.mjs';
+import { priceCollection } from './price-collection.mjs';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { ApiError, invalid } from './api-error.mjs';
 import { BuildRepository, buildTemplate, calculateBuild, normalizeDraft, slotTypes } from './builds.mjs';
@@ -14,7 +20,7 @@ import { normalizeSpecOverride } from './catalog-corrections.mjs';
 import { validateWorkload } from './workloads.mjs';
 import { STRATEGIES } from './recommendation-strategy.mjs';
 import { dataQualityReport } from './data-quality.mjs';
-import { applyPriceMode, parseCsv, PriceStore, toCsv } from './prices.mjs';
+import { auditPrice, applyPriceMode, parseCsv, PriceStore, toCsv } from './prices.mjs';
 import { readFile } from 'node:fs/promises';
 import { APP_VERSION, COMPATIBILITY_VERSION, ENGINE_VERSION, BACKUP_FORMAT, catalogSnapshot, catalogSourceFiles, gitInfo, sourceStamp, webBuildInfo } from './version.mjs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -28,7 +34,7 @@ const pricePath = /^\/api\/v1\/prices\/([a-z0-9-]{8,64})$/;
 
 /** 价格模式参数：estimate = 参考估算（默认），manual = 优先我的价格 */
 function priceOptions({ priceMode = 'estimate', allowUsed = false }) {
-  if (!['estimate', 'manual'].includes(priceMode)) throw invalid('priceMode 只能是 estimate 或 manual');
+  if (!['estimate', 'manual', 'paid'].includes(priceMode)) throw invalid('priceMode 只能是 estimate、manual 或 paid');
   if (typeof allowUsed !== 'boolean') throw invalid('allowUsed 必须为布尔值');
   return { mode: priceMode, allowUsed };
 }
@@ -112,11 +118,12 @@ const forPlans = item => item.market === 'cn' && !item.possiblyStale && !item.wo
   && item.estimateBasis !== 'series-low' && item.estimateBasis !== 'class-median';
 
 export function createApiServer({ directory, catalogDirectory = directory, staticDir = null,
-  provider = new BraveSearch(), inspect, jdUnion = new JdUnion({ directory }), onError = console.error, planWorker = true } = {}) {
+  provider = new BraveSearch(), inspect, readPricePage, jdUnion = new JdUnion({ directory }), onError = console.error, planWorker = true } = {}) {
   // 方案计算放在工作线程，计算期间其他请求（换件列表、草稿、保存）照常响应
   const planRunner = createPlanRunner({ inline: !planWorker });
   const store = new LocalStore(directory);
   const builds = new BuildRepository(store);
+  const collection = priceCollection(catalogDirectory, readPricePage);
   // 2.2.5：目录数据源（ZOL / BuildCores 目录、补丁覆盖层、修正文件等）变化后自动重新构建目录，不需要重启程序；
   // 快照 ID 按文件内容计算（与修改时间无关），随推荐结果、健康检查和备份元数据一起返回。
   const sources = catalogSourceFiles(catalogDirectory === null ? null : catalogDirectory ?? '.runtime');
@@ -143,7 +150,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
     web: webBuildInfo(staticDir) });
   const catalogIds = () => (knownIds ??= new Set(catalog.all().map(item => item.id)));
   /** 按价格模式取自动配置用的配件（先套用户价格，再筛可靠价格） */
-  const planItems = async options => applyPriceMode(catalog.all(), options.mode === 'manual' ? await prices.list() : [], options).filter(forPlans);
+  const planItems = async options => applyPriceMode(catalog.all(), options.mode !== 'estimate' ? await prices.list() : [], options).filter(forPlans);
   let liveRequests = 0;
 
   const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, async (request, response) => {
@@ -165,11 +172,63 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
       const singleBuild = buildPath.exec(pathname);
       const singleProduct = catalogPath.exec(pathname);
       const specProduct = /^\/api\/v1\/catalog\/([a-z0-9-]{1,120})\/specs$/.exec(pathname);
+      const shopPlatform = url.searchParams.get('platform') === 'jd' ? 'jd' : 'tmall';
+      if (pathname === '/api/v1/shop-batch' && method === 'GET') return json(response, 200, reviewBatch(await store.read(shopPlatform+'-batch.json', {results:[],count:0,total:0}),catalog.all()));
+      if (pathname === '/api/v1/shop-offers' && method === 'GET') {
+        const bases = new Map(catalog.all().map(i => [i.id,i.estimatedPriceCents]));
+        const rows = (await store.read(shopPlatform==='jd'?'jd-offers.json':'shop-offers.json', [])).filter(r => r.platform === shopPlatform);
+        return json(response, 200, rows.map(r => ({ ...r, scope: r.productId ?
+          (reviewReason(r.cents,bases.get(r.productId)) || '自动匹配单件') : offerScope(r) })));
+      }
+      if (pathname === '/api/v1/deals' && method === 'GET') return json(response, 200, await tracking(store, await recentDeals(store), catalog.all()));
+      if (pathname === '/api/v1/deals/watch' && method === 'POST') {
+        const input = await readJson(request);
+        return json(response, 200, await saveWatch(store, await recentDeals(store), catalog.all(), input));
+      }
+      if (pathname === '/api/v1/deals' && method === 'POST') {
+        await readJson(request);
+        return json(response, 200, await tracking(store, await refreshDeals(store, { pages: 2 }), catalog.all()));
+      }
+      if (pathname === '/api/v1/catalog/maintenance' && method === 'GET') {
+        const category = url.searchParams.get('category');
+        const field = url.searchParams.get('field');
+        if (!field || !/^[a-zA-Z][a-zA-Z0-9]{0,63}$/.test(field)) throw invalid('请选择规格字段');
+        const { overrides } = await store.read('spec-overrides.json', { overrides: {} });
+        const items = catalog.all().filter(i => i.category === category && i.market === 'cn');
+        const missing = items.filter(i => i.specs[field] == null);
+        const revised = items.filter(i => overrides[i.id]).sort((a, b) => overrides[b.id].updatedAt.localeCompare(overrides[a.id].updatedAt));
+        const rows = url.searchParams.get('mode') === 'revised' ? revised : missing;
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        if (!Number.isSafeInteger(offset) || offset < 0) throw invalid('无效的分页位置');
+        return json(response, 200, { total: items.length, missing: missing.length, revised: revised.length,
+          items: rows.slice(offset, offset + 8).map(i => ({ id: i.id, name: i.name, updatedAt: overrides[i.id]?.updatedAt ?? null })) });
+      }
+      if (pathname === '/api/v1/catalog/collection' && method === 'GET') {
+        return json(response, 200, { history: catalogDirectory === null ? [] : await collection.history() });
+      }
+      if (pathname === '/api/v1/catalog/collection' && method === 'POST') {
+        if (catalogDirectory === null || new LocalStore(catalogDirectory).directory !== store.directory) throw invalid('隔离目录不允许采集写入');
+        const input = await readJson(request);
+        if (input.action === 'preview') return json(response, 200, await collection.preview(input));
+        if (!['apply', 'undo'].includes(input.action)) throw invalid('未知采集操作');
+        const batch = await collection[input.action](input);
+        refreshCatalog();
+        return json(response, 200, batch);
+      }
+      if (specProduct && method === 'GET') {
+        const id = specProduct[1];
+        const item = catalog.get(id);
+        const data = await store.read('spec-overrides.json', { overrides: {} });
+        const current = data.overrides[id] ?? null;
+        return json(response, 200, { item, current, previous: data.history?.[id]?.at(-1) ?? null });
+      }
       if (specProduct && (method === 'PUT' || method === 'DELETE')) {
         catalog.get(specProduct[1]);
         let record;
+        const input = method === 'PUT' ? await readJson(request) : null;
+        const expected = input ? input.expected : url.searchParams.get('expected') ?? undefined;
         if (method === 'PUT') {
-          try { record = normalizeSpecOverride(await readJson(request)); } catch (error) { throw invalid(error.message); }
+          try { record = normalizeSpecOverride(input); } catch (error) { throw invalid(error.message); }
         }
         const updatedOverrides = await store.withLock('spec-overrides.lock', async () => {
           const current = await store.read('spec-overrides.json', { overrides: {} });
@@ -177,9 +236,12 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
           current.history ??= {};
           const history = current.history[id] ?? [];
           const previous = current.overrides[id];
+          if (expected !== undefined && expected !== (previous?.updatedAt ?? '')) {
+            throw new ApiError(409, 'SPEC_CHANGED', '已有其他修正，请重新选择配件后再操作');
+          }
           if (record) {
             current.history[id] = [...history, previous ?? null].slice(-12);
-            const fieldSources = previous?.fieldSources ?? Object.fromEntries(Object.keys(previous?.specs ?? {})
+            const fieldSources = previous?.fieldSources ? { ...previous.fieldSources } : Object.fromEntries(Object.keys(previous?.specs ?? {})
               .map(field => [field, { sourceUrl: previous.sourceUrl, updatedAt: previous.updatedAt }]));
             for (const field of Object.keys(record.specs)) fieldSources[field] = { sourceUrl: record.sourceUrl, updatedAt: record.updatedAt };
             current.overrides[id] = { ...record, specs: { ...previous?.specs, ...record.specs }, fieldSources };
@@ -190,11 +252,17 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
             if (prior) current.overrides[id] = prior;
             else delete current.overrides[id];
           }
+          if (record) {
+            const effective = createCatalog(catalogDirectory, current.overrides).get(id);
+            for (const [key, value] of Object.entries(record.specs)) {
+              if (JSON.stringify(effective.specs[key]) !== JSON.stringify(value)) throw invalid('字段 ' + key + ' 与生效补丁或平台限制冲突，未保存');
+            }
+          }
           await store.write('spec-overrides.json', current);
           return current.overrides;
         });
         catalog = createCatalog(catalogDirectory, updatedOverrides);
-        catalogStamp = sourceStamp(sources); catalogLoadedAt = new Date().toISOString(); knownIds = null; snapshotCache = null;
+        catalogReloads++; catalogStamp = sourceStamp(sources); catalogLoadedAt = new Date().toISOString(); knownIds = null; snapshotCache = null;
         return json(response, 200, catalog.get(specProduct[1]));
       }
       if (pathname === '/api/v1/catalog/quality-report' && method === 'GET') return json(response, 200, dataQualityReport(applyPriceMode(catalog.all(), await prices.list(), { mode: 'manual' })));
@@ -215,15 +283,20 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
       if (pathname === '/api/v1/slot-types' && method === 'GET') return json(response, 200, { items: slotTypes });
       if (pathname === '/api/v1/catalog' && method === 'GET') {
         const result = catalog.list(url.searchParams);
-        if (url.searchParams.get('priceMode') !== 'manual') return json(response, 200, result);
-        const options = priceOptions({ priceMode: 'manual', allowUsed: url.searchParams.get('allowUsed') === 'true' });
+        if (!['manual','paid'].includes(url.searchParams.get('priceMode'))) return json(response, 200, result);
+        const options = priceOptions({ priceMode: url.searchParams.get('priceMode'), allowUsed: url.searchParams.get('allowUsed') === 'true' });
         return json(response, 200, { ...result, items: applyPriceMode(result.items, await prices.list(), options) });
       }
       // 价格记录（与规格分开存放）：列表、新增、删除、导入、导出
       if (pathname === '/api/v1/prices' && method === 'GET') {
         const records = await prices.list();
         const id = url.searchParams.get('componentId');
-        return json(response, 200, { records: id ? records.filter(r => r.componentId === id) : records });
+        const selected = id ? records.filter(r => r.componentId === id) : records;
+        const byId = new Map(catalog.all().map(item => [item.id, item]));
+        return json(response, 200, { records: selected.map(r => {
+          const { evidence, stale } = auditPrice(byId.get(r.componentId), r);
+          return { ...r, audit: { level: evidence.level, stale, notes: evidence.notes } };
+        }) });
       }
       if (pathname === '/api/v1/prices' && method === 'POST') {
         const input = await readJson(request);
@@ -305,15 +378,27 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         if (!Array.isArray(peripherals) || !peripherals.every(slot => PERIPHERAL_SLOTS.includes(slot))) throw invalid('peripherals 只能包含 MONITOR、KEYBOARD、MOUSE');
         // null = 不限；0 = 严格预算；1–50 = 允许超出的百分比
         if (maxOverPercent !== null && (!Number.isInteger(maxOverPercent) || maxOverPercent < 0 || maxOverPercent > 50)) throw invalid('maxOverPercent 需为 0–50 的整数或 null');
-        const pricedCatalog = applyPriceMode(catalog.all(), options.mode === 'manual' ? await prices.list() : [], options);
+        const records = options.mode !== 'estimate' ? await prices.list() : [];
+        const pricedCatalog = applyPriceMode(catalog.all(), records, options);
         const items = pricedCatalog.filter(forPlans);
         let workload;
         try { workload = validateWorkload(workloadInput, scenarios.find(s => s !== 'quiet') ?? 'office'); } catch (error) { throw invalid(error.message); }
-        const { plans, meta } = await planRunner.run(items, { budgetCents, scenarios, maxOverPercent, locked: parseLocked(locked), workload, peripherals, strategy, allowUsed: options.allowUsed, allowModified, accessoryPricing });
+        const params = { budgetCents, scenarios, maxOverPercent, locked: parseLocked(locked), workload, peripherals, strategy, allowUsed: options.allowUsed, allowModified, accessoryPricing };
+        const runtime = { appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: snapshot().snapshotId, catalogLoadedAt, gitCommit: git?.commit ?? null };
+        // 目录重载、价格记录变化和跨越有效期均使缓存失效。
+        const key = createHash('sha256').update(JSON.stringify([
+          catalogReloads, options, params, records, items.filter(i => i.priceStale).map(i => i.id),
+        ])).digest('hex');
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        response.once('close', cancel);
+        if (response.destroyed) cancel();
+        const { plans, meta } = await planRunner.run(items, params, { key, signal: controller.signal })
+          .finally(() => response.off('close', cancel));
         // 2.2.5：排除清单覆盖全部类别的可疑价格（原来只列 CPU / 显卡）；价格来源与规格来源分开列出
         meta.catalogFilter = { initialCount: pricedCatalog.length, eligibleCount: items.length, reasons: { globalMarket: pricedCatalog.filter(i => i.market !== 'cn').length, suspectPrice: pricedCatalog.filter(i => i.possiblyStale).length, workstation: pricedCatalog.filter(i => i.workstation).length, broadEstimate: pricedCatalog.filter(i => ['class-median', 'series-low'].includes(i.estimateBasis)).length },
           excluded: pricedCatalog.filter(i => i.market === 'cn' && !forPlans(i) && (['CPU', 'GPU'].includes(i.category) || i.possiblyStale)).map(i => ({ id: i.id, name: i.name, category: i.category, priceCents: i.estimatedPriceCents ?? null, priceSourceUrl: i.priceEvidence?.priceSourceUrl ?? null, specSourceUrl: i.sourceUrl ?? null, priceEvidenceLevel: i.priceEvidence?.level ?? null, anomaly: i.priceAnomaly ?? null, reason: i.possiblyStale ? 'suspect-price' : i.workstation ? 'workstation' : 'broad-estimate' })) };
-        meta.runtime = { appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: snapshot().snapshotId, catalogLoadedAt, gitCommit: git?.commit ?? null };
+        meta.runtime = runtime;
         for (const plan of plans) if (plan.diagnostics) Object.assign(plan.diagnostics, { appVersion: APP_VERSION, engineVersion: ENGINE_VERSION, compatibilityVersion: COMPATIBILITY_VERSION, catalogSnapshotId: meta.runtime.catalogSnapshotId });
         const priceMeta = { mode: options.mode, allowUsed: options.allowUsed, userPriced: items.filter(item => item.priceSource === 'user').length };
         return json(response, 200, { plans, priceMeta, meta });

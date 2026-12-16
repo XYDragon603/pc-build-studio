@@ -1,3 +1,4 @@
+import { describePrice } from './planPrices';
 import type { CatalogItem, PlanResult } from '../api/client';
 import { API_TO_SLOT } from '../api/mapping';
 import { catalogToCandidate } from './catalog';
@@ -36,8 +37,11 @@ export function planToBuild(plan: PlanResult, budgetCents: number, scenarios: st
   const b = emptyBuild(budgetCents, scenarios, planName(plan.label, scenarios));
   const selectedPart = (item: CatalogItem, slot: SlotId, reason: string) => {
     const record = item.priceRecord;
-    const priceSource: Part['priceSource'] = record ? record.priceType === 'verified' ? 'verified' : record.priceType === 'manual' ? 'manual' : 'historical' : 'estimate';
-    const provenance = record ? `；价格来源 ${record.sourceName}，${record.observedAt}，${record.condition}，库存 ${record.stockStatus}${record.sourceUrl ? `，${record.sourceUrl}` : ''}` : `；目录估算，价格观察时间 ${item.priceObservedAt ?? '未知'}`;
+    const priceSource: Part['priceSource'] = !record ? 'estimate'
+      : item.priceStale ? 'historical'
+      : describePrice(item).verified ? 'verified'
+      : ['manual', 'verified'].includes(record.priceType) ? 'manual' : 'historical';
+    const provenance = record?.priceType === 'paid' ? '；' + record.sourceName + '，付款时间 ' + record.observedAt + '，' + record.note : record ? `；价格来源 ${record.sourceName}，${record.observedAt}，${record.condition}，库存 ${record.stockStatus}${record.sourceUrl ? `，${record.sourceUrl}` : ''}` : `；目录估算，价格观察时间 ${item.priceObservedAt ?? '未知'}`;
     const part = partFromCandidate(catalogToCandidate(item, slot), item.estimatedPriceCents!, priceSource, `自动配置：${reason}${provenance}`.slice(0, 1000));
     return { ...part, origin: 'catalog' as const, ...(item.priceEvidence ? { priceEvidence: item.priceEvidence } : {}) };
   };

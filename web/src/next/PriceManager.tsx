@@ -1,3 +1,7 @@
+import { ComparePrice } from './ComparePrice';
+import { ShopOffers } from './ShopOffers';
+import { PublicDeals } from './PublicDeals';
+import { OrderImport } from './OrderImport';
 import { Download, Loader2, Plus, Tags, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, type CatalogItem, type PriceCondition, type PriceRecord } from '../api/client';
@@ -7,15 +11,14 @@ import { formatYuan } from '../domain/money';
 import { ALL_SLOTS } from '../domain/slots';
 import type { SlotId } from '../domain/types';
 import { SearchSuggest } from './SearchSuggest';
-import { useCatalogItems } from './data';
+import { CollectionPanel } from './CollectionPanel';
+import { clearCatalogCache, useCatalogItems } from './data';
+import { MaintenanceList } from './MaintenanceList';
 import { SpecCorrection } from './SpecCorrection';
 
 const CONDITIONS: Record<PriceCondition, string> = { new: '全新', 'old-stock': '库存新品', used: '二手', refurbished: '翻新', oem: 'OEM / 拆机' };
-const TYPES = { manual: '手动输入', verified: '已核实商城报价', reference: '商品参考价', estimate: '历史估算' } as const;
+const TYPES = { paid: '订单实付（历史）', manual: '手动输入', verified: '用户核实的商城报价', reference: '商品参考价', estimate: '历史估算' } as const;
 const STOCK = { unknown: '库存未知', in_stock: '有货', out_of_stock: '无货' } as const;
-const DAY = 86400000;
-
-const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / DAY));
 const yuanToCents = (text: string) => {
   const n = Number(text.replace(/[^\d.]/g, ''));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
@@ -33,7 +36,9 @@ const emptyDraft = (): Draft => ({ sku: '', price: '', shipping: '', sourceName:
  * 方案推荐里选“优先我的价格”时，有记录的配件用最新一条（含运费），其余仍用中关村参考价估算。
  * 这里不抓取电商实时价；手动录入超过 30 天标为过期。
  */
-export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
+export function PriceManager({ onToast, onChanged }: { onToast: (text: string) => void; onChanged: () => void }) {
+  const [mode, setMode] = useState<'personal' | 'orders' | 'collect' | 'hardware'>('personal');
+  const changed = () => { clearCatalogCache(); onChanged(); };
   const [records, setRecords] = useState<PriceRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [slot, setSlot] = useState<SlotId>('ram');
@@ -57,6 +62,7 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
     const priceCents = yuanToCents(draft.price);
     if (!part) return onToast('先搜索并选择配件');
     if (priceCents == null) return onToast('请填写价格');
+    if (draft.priceType === 'verified' && (!draft.quotedAt || !draft.sourceUrl.trim())) return onToast('已核实报价需提供商品链接和实际报价日期，也可选择手动输入');
     setBusy(true);
     try {
       await api.addPrice({
@@ -68,14 +74,14 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
       });
       onToast(`已记录 ${part.name} ${formatYuan(priceCents)}`);
       setDraft(d => ({ ...emptyDraft(), sourceName: d.sourceName }));
-      await load();
+      changed(); await load();
     } catch (e) {
       onToast(e instanceof Error ? e.message : '保存失败');
     } finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
-    try { await api.deletePrice(id); await load(); onToast('已删除这条价格'); }
+    try { await api.deletePrice(id); changed(); await load(); onToast('已删除这条价格'); }
     catch (e) { onToast(e instanceof Error ? e.message : '删除失败'); }
   };
 
@@ -87,7 +93,7 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
       const result = await api.importPrices(format, await file.text());
       setImportErrors(result.errors);
       onToast(`导入 ${result.imported} 条${result.errors.length ? `，${result.errors.length} 行有错误未导入` : ''}`);
-      await load();
+      changed(); await load();
     } catch (e) {
       onToast(e instanceof Error ? e.message : '导入失败');
     } finally { setBusy(false); }
@@ -105,23 +111,35 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
   return (
     <div className="nx-page nx-prices">
       <header className="nx-page-head">
-        <h1>价格管理</h1>
-        <p className="nx-muted">记录你在商城、线下或二手平台看到的价格。方案推荐选“优先我的价格”时使用；不会联网抓取实时价。</p>
+        <h1>价格与规格</h1>
+        <div className="nx-prices-tools">
+          {([['personal', '个人报价'], ['orders', '京东 / 天猫实付'], ['collect', '价格采集'], ['hardware', '硬件维护']] as const).map(([id, label]) =>
+            <button key={id} disabled={busy} aria-pressed={mode === id} className={'nx-btn ' + (mode === id ? 'nx-btn-primary' : 'nx-btn-outline')}
+              onClick={() => { if (id !== mode) { setMode(id); if (id === 'hardware') setSlot('case'); setDraft(emptyDraft()); setPart(null); setQuery(''); } }}>{label}</button>)}
+        </div>
       </header>
+      {mode === 'collect' && <><PublicDeals /><CollectionPanel onChanged={changed} />
+        <details className="nx-panel nx-collect"><summary>历史记录 · 已暂停的浏览器采集</summary><ShopOffers /></details></>}
+      {mode !== 'collect' && <>
 
       <section className="nx-panel" aria-labelledby="nx-price-add">
-        <h2 id="nx-price-add"><Tags size={20} /> 录入价格</h2>
+        <h2 id="nx-price-add"><Tags size={20} /> {mode === 'hardware' ? '选择要维护的配件' : mode === 'orders' ? '选择订单对应的本地型号' : '录入价格'}</h2>
         <div className="nx-price-form">
           <label>配件类别
-            <select value={slot} onChange={e => { setSlot(e.target.value as SlotId); setPart(null); setQuery(''); }}>
+            <select value={slot} onChange={e => { setSlot(e.target.value as SlotId); setPart(null); setDraft(emptyDraft()); setQuery(''); }}>
               {ALL_SLOTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
           <div className="wide">
-            <SearchSuggest category={SLOT_TO_API[slot]} market="cn" slot={slot} value={query} onChange={v => { setQuery(v); setPart(null); }}
+            <SearchSuggest key={part?.id ?? slot} category={SLOT_TO_API[slot]} market="cn" slot={slot} value={query} onChange={v => { setQuery(v); setPart(null); }}
               onSubmit={() => undefined} onChoose={item => { setPart(item); setQuery(item.name); }} />
             <small className="nx-muted">{part ? `已选：${part.name}${part.estimatedPriceCents ? ` · 参考价 ${formatYuan(part.estimatedPriceCents)}` : ''}` : '输入型号后从联想列表里选'}</small>
           </div>
+          {mode === 'personal' && <>
+          {part && <div style={{gridColumn:'1 / -1'}}><ComparePrice part={part} apply={(cents,model)=>{
+            setDraft({...emptyDraft(),price:(cents/100).toFixed(2),sourceName:'公开促销中位价',note:model+' · 近 30 天促销参考，未核实成交'});
+            onToast('已填入参考价，请核对型号与优惠条件后再保存');
+          }}/></div>}
           <label>价格（元）<input inputMode="decimal" value={draft.price} onChange={e => set('price', e.target.value)} placeholder="到手价" /></label>
           <label>运费（元）<input inputMode="decimal" value={draft.shipping} onChange={e => set('shipping', e.target.value)} placeholder="0" /></label>
           <label>状况
@@ -135,7 +153,7 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
             </select>
           </label>
           <label>来源<input value={draft.sourceName} onChange={e => set('sourceName', e.target.value)} placeholder="如 京东自营、闲鱼、线下店" maxLength={80} /></label>
-          <label className="wide">来源链接（可选，HTTPS）<input value={draft.sourceUrl} onChange={e => set('sourceUrl', e.target.value)} placeholder="https://…" /></label>
+          <label className="wide">来源链接（{draft.priceType === 'verified' ? '必填' : '可选'}，HTTPS）<input value={draft.sourceUrl} onChange={e => set('sourceUrl', e.target.value)} placeholder="https://…" /></label>
           <label>类型
             <select value={draft.priceType} onChange={e => set('priceType', e.target.value as Draft['priceType'])} title="已核实商城报价需要填写来源链接">
               <option value="manual">手动输入</option>
@@ -144,20 +162,29 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
           </label>
           <label>商品 SKU<input value={draft.sku} onChange={e => set('sku', e.target.value)} maxLength={80} /></label>
           <label>看到的日期<input type="date" value={draft.observedAt} max={today()} onChange={e => set('observedAt', e.target.value)} /></label>
-          {draft.priceType === 'verified' && <label>实际报价日期（可选）<input type="date" value={draft.quotedAt} max={draft.observedAt || today()} onChange={e => set('quotedAt', e.target.value)} /></label>}
+          {draft.priceType === 'verified' && <label>实际报价日期（必填）<input type="date" value={draft.quotedAt} max={draft.observedAt || today()} onChange={e => set('quotedAt', e.target.value)} /></label>}
           <label className="wide">备注<input value={draft.note} onChange={e => set('note', e.target.value)} maxLength={200} /></label>
           <button type="button" className="nx-btn nx-btn-primary" onClick={() => void add()} disabled={busy || !part}>{busy ? <Loader2 className="spin" /> : <Plus size={17} />}保存</button>
+          </>}
         </div>
       </section>
 
-      {part && <SpecCorrection key={part.id} part={part} onSaved={onToast} />}
+      </>}
+      {mode === 'orders' && (part
+        ? <OrderImport key={part.id} part={part} onImported={() => { changed(); void load(); }} />
+        : <p className="nx-muted">请先选择配件，再导入已完成的京东或天猫订单。首页选择“近30天订单实付优先”可用成交单价估算预算。</p>)}
+      {mode === 'hardware' && <>
+      {!part && <MaintenanceList key={slot} category={SLOT_TO_API[slot]} onChoose={item => { setPart(item); setQuery(item.name); }} />}
+      {part && <button type="button" className="nx-btn nx-btn-outline" onClick={() => { setPart(null); setQuery(''); }}>返回待维护列表</button>}
+      {part && <SpecCorrection key={part.id} part={part} onSaved={onToast} onChanged={changed} />}
       <section className="nx-panel">
         <h2>配件数据质量</h2>
         <p className="nx-muted">检查价格倒挂、老型号库存、估算价时间和缺失规格，保留原始价格与来源供复核。</p>
         <button type="button" className="nx-btn nx-btn-outline" onClick={() => { void api.qualityReport().then(report => { downloadText('配件数据质量报告.json', JSON.stringify(report, null, 2), 'application/json'); onToast(`已导出 ${report.itemCount} 件配件的数据质量报告`); }).catch(e => onToast(e instanceof Error ? e.message : '读取失败')); }}>导出数据质量报告</button>
       </section>
 
-      <section className="nx-panel" aria-labelledby="nx-price-list">
+      </>}
+      {mode === 'personal' && <section className="nx-panel" aria-labelledby="nx-price-list">
         <header className="nx-section-head">
           <h2 id="nx-price-list">我的价格 {records ? <span className="nx-muted">{records.length} 条</span> : null}</h2>
           <div className="nx-prices-tools">
@@ -169,14 +196,14 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
         </header>
         {importErrors.length > 0 && <ul className="nx-prices-errors" aria-label="导入错误">{importErrors.map(e => <li key={e.row}>第 {e.row} 行：{e.message}</li>)}</ul>}
         {error && <p className="nx-error" role="alert">{error}</p>}
-        {records == null ? <Loader2 className="spin" /> : !records.length ? <p className="nx-muted">还没有记录。录入后，在方案推荐里把价格模式改成“优先我的价格”即可使用。</p> : (
+        {records == null ? <Loader2 className="spin" /> : !records.length ? <p className="nx-muted">还没有记录。手动报价和订单实付分别对应首页的“优先我的价格”和“近30天订单实付优先”。</p> : (
           <div className="nx-table-scroll">
             <table className="nx-prices-table">
               <thead><tr><th>配件</th><th>价格</th><th>状况</th><th>来源</th><th>日期</th><th><span className="sr-only">操作</span></th></tr></thead>
               <tbody>
                 {sorted.map(r => {
                   const item = names[r.componentId];
-                  const age = daysAgo(r.observedAt);
+                  const downgraded = r.priceType === 'verified' && r.audit?.level !== 'verified_quote';
                   const reference = item?.estimatedPriceCents;
                   return (
                     <tr key={r.id}>
@@ -185,8 +212,8 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
                         {formatYuan(r.priceCents)}{r.shippingCents > 0 && <div className="nx-muted small">+运费 {formatYuan(r.shippingCents)}</div>}
                       </td>
                       <td>{CONDITIONS[r.condition]}{r.stockStatus !== 'unknown' && ` · ${STOCK[r.stockStatus]}`}</td>
-                      <td>{r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer noopener">{r.sourceName}</a> : r.sourceName}<div className="nx-muted small">{TYPES[r.priceType]}</div></td>
-                      <td>{new Date(r.observedAt).toLocaleDateString('zh-CN')}{r.quotedAt && <div className="nx-muted small">报价 {new Date(r.quotedAt).toLocaleDateString('zh-CN')}</div>}{age > 30 && <div className="nx-stale small">已过期（{age} 天前）</div>}</td>
+                      <td>{r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer noopener">{r.sourceName}</a> : r.sourceName}<div className="nx-muted small">{downgraded ? '按手动价处理' : TYPES[r.priceType]}{downgraded && r.audit?.notes.map(n => <div key={n}>{n}</div>)}</div></td>
+                      <td>{new Date(r.observedAt).toLocaleDateString('zh-CN', r.priceType === 'paid' ? { timeZone: 'Asia/Shanghai' } : {})}{r.quotedAt && <div className="nx-muted small">报价 {new Date(r.quotedAt).toLocaleDateString('zh-CN')}</div>}{r.audit?.stale && <div className="nx-stale small">已过期，请重新核价</div>}</td>
                       <td><button type="button" className="nx-icon-btn nx-remove" aria-label={`删除 ${item?.name ?? r.componentId} 的价格`} onClick={() => void remove(r.id)}><Trash2 size={15} /></button></td>
                     </tr>
                   );
@@ -195,7 +222,7 @@ export function PriceManager({ onToast }: { onToast: (text: string) => void }) {
             </table>
           </div>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

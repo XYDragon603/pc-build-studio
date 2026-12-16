@@ -1,3 +1,4 @@
+import { ramSummary } from './ram-capacity.mjs';
 import { readFileSync } from 'node:fs';
 import { boardFormat, hardwareDetails } from './hardware-specs.mjs';
 import { normalizeBuild, buildTemplate } from './builds.mjs';
@@ -22,6 +23,9 @@ export function correctHardware(item, overrides = {}) {
   const correction = candidate && revisionMatches(candidate, item) ? candidate : undefined;
   const skipped = candidate && !correction ? [{ id: candidate.id, reason: `修正记录要求硬件版本 ${candidate.requiresRevision.join(' / ')}，目录条目无法确认是同一版本，不合并规格` }] : null;
   let specs = { ...item.specs, ...correction?.specs, ...overrides[item.id]?.specs };
+  if (item.category === 'RAM' && (correction?.specs?.capacityGB || overrides[item.id]?.specs?.capacityGB)) {
+    delete specs.capacityConflict;
+  }
   // Platform ceiling is a general rule, not a model-specific recommendation.
   if (item.category === 'MOTHERBOARD' && /^(?:AMD\s*)?A520$/i.test(specs.chipset ?? '')) {
     specs.pcieGen = 3;
@@ -30,7 +34,8 @@ export function correctHardware(item, overrides = {}) {
   }
   const evidence = [...(specs.specEvidence ?? []), ...(correction ? [{ sourceUrl: correction.sourceUrl, verifiedOn: corrections.verifiedOn, kind: 'manufacturer-spec', note: correction.reason }] : []), ...(overrides[item.id] ? [{ sourceUrl: overrides[item.id].sourceUrl, kind: 'manual', note: overrides[item.id].note, verifiedOn: overrides[item.id].updatedAt }] : [])];
   if (evidence.length) specs.specEvidence = evidence;
-  const summary = item.category === 'CASE' ? [specs.supportedBoardFormats?.join('/'), `显卡限长 ${specs.maxGpuLengthMm ?? '?'}mm`, `散热限高 ${specs.maxCoolerHeightMm ?? '?'}mm`, `冷排 ≤${specs.maxRadiatorMm ?? '?'}mm`].filter(Boolean).join(' · ')
+  const summary = item.category === 'RAM' && item.rawParams && specs.capacityGB ? ramSummary(specs)
+    : item.category === 'CASE' ? [specs.supportedBoardFormats?.join('/'), `显卡限长 ${specs.maxGpuLengthMm ?? '?'}mm`, `散热限高 ${specs.maxCoolerHeightMm ?? '?'}mm`, `冷排 ≤${specs.maxRadiatorMm ?? '?'}mm`].filter(Boolean).join(' · ')
     : item.category === 'MOTHERBOARD' ? [specs.socket, specs.chipset, specs.memoryType, boardFormat(specs.formFactor), specs.pcieGen ? `PCIe ${specs.pcieGen}.0` : null].filter(Boolean).join(' · ') : item.summary;
   const provenance = correction || overrides[item.id]
     ? fieldProvenance({ ...item, specs }, correction, overrides[item.id], corrections.verifiedOn).filter(p => ['verified', 'user-recorded'].includes(p.verification_status))
@@ -39,10 +44,16 @@ export function correctHardware(item, overrides = {}) {
 }
 export function normalizeSpecOverride(input) {
   if (!input?.specs || typeof input.specs !== 'object' || Array.isArray(input.specs)) throw new Error('specs 必须是对象');
+  if (!Object.keys(input.specs).length) throw new Error('请填写要修正的规格');
   const sourceUrl = new URL(input.sourceUrl);
   if (sourceUrl.protocol !== 'https:' || sourceUrl.username || sourceUrl.password) throw new Error('修正规格必须带 HTTPS 来源链接');
-  const allowed = new Set([...Object.keys(hardwareDetails(input.specs)), 'formFactor', 'maxBoardFormFactor', 'pcieGen', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'sockets', 'socket', 'memoryType', 'chipset', 'ratedWatts', 'maxPowerWatts', 'm2Slots']);
+  const allowed = new Set([...Object.keys(hardwareDetails(input.specs)), 'formFactor', 'maxBoardFormFactor', 'pcieGen', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'sockets', 'socket', 'memoryType', 'chipset', 'ratedWatts', 'maxPowerWatts', 'm2Slots', 'heightMm', 'lengthMm', 'boardPowerWatts', 'maxMemoryGB', 'speedMTs']);
   for (const key of Object.keys(input.specs)) if (!allowed.has(key)) throw new Error(`不支持修正字段 ${key}`);
+  for (const [key, value] of Object.entries(input.specs)) {
+    if (['includedFans', 'expansionSlots', 'heatPipes', 'independentPcieCables', 'requiredFanCostCents'].includes(key) &&
+        (!Number.isSafeInteger(value) || value < 0 || (key !== 'requiredFanCostCents' && value > 64))) throw new Error(key + ' 需要非负整数');
+    if (/(Mm|Watts)$/.test(key) && (!Number.isFinite(value) || value <= 0 || value > 5000)) throw new Error(key + ' 需要 0 至 5000 之间的正数');
+  }
   const template = buildTemplate();
   template.slots[0].part = { model: '规格校验', priceCents: 0, specs: input.specs };
   const validated = normalizeBuild(template).slots[0].part.specs;

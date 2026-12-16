@@ -20,7 +20,7 @@ const stockCoolerConfirmed = cpu => { const sku = cpu.priceRecord?.sku ?? cpu.mp
 import { capacityCovers, coolingCapacity, VENDOR_RATING_MAX_W } from './thermal-evidence.mjs';
 import { accessoryCost, costBreakdown } from './accessories.mjs';
 import { nandBitsPerCell } from './specs-enrich.mjs';
-const CASE_CHECK_IDS = new Set(['caseAirflow', 'gpuLength', 'gpuHeight', 'gpuThickness', 'gpuSlots', 'gpuCable', 'psuLength', 'psuFormat', 'coolerHeight', 'radiator', 'radiatorLayout', 'boardFit']);
+const CASE_CHECK_IDS = new Set(['caseAirflow', 'gpuLength', 'gpuHeight', 'gpuThickness', 'gpuSlots', 'gpuCable', 'psuLength', 'psuCable', 'psuFormat', 'coolerHeight', 'radiator', 'radiatorLayout', 'boardFit']);
 const powerLimitValue = cap => (cap.level === 'vendor_rating' ? Math.min(cap.watts, VENDOR_RATING_MAX_W) : cap.watts);
 import { validateWorkload, workloadProfile } from './workloads.mjs';
 import { CORE_EPSILON, STRATEGIES, corePerformance, selectionValue, selectBuild, strongerOptions } from './recommendation-strategy.mjs';
@@ -28,6 +28,7 @@ import { matchingBenchmark } from './scenario-performance.mjs';
 import { recommendPeripherals } from './peripherals.mjs';
 import { productStatus, statusAllowed } from './product-status.mjs';
 import { repairRisks } from './risk-repair.mjs';
+import { assessPairing } from './pairing.mjs';
 
 export const SLOTS = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'SSD', 'PSU', 'CASE', 'COOLER'];
 const PLATFORMS = /^(AM5|AM4|LGA1700|LGA1851)$/;
@@ -192,17 +193,22 @@ function boardCandidates(items, { igpu, locked }) {
   return bySocket;
 }
 
-function ramCandidates(items, profile, { locked }) {
+function ramCandidates(items, profile, { locked, workload }) {
   if (locked.RAM) return new Map([['*', [locked.RAM]]]);
-  const pool = saneItems(items, 'RAM', i => `${up(i.specs.memoryType)}:${i.specs.capacityGB}`).filter(i => !i.possiblyStale && i.specs.memoryType && i.specs.capacityGB);
+  const pool = saneItems(items.filter(i => !i.specs?.capacityConflict), 'RAM', i => `${up(i.specs.memoryType)}:${i.specs.capacityGB}`).filter(i => !i.possiblyStale && i.specs.memoryType && i.specs.capacityGB);
   const byType = new Map();
   for (const type of ['DDR4', 'DDR5']) {
     const list = pool.filter(i => up(i.specs.memoryType) === type);
     const picks = [];
-    for (const gb of [16, 32, 64]) {
+    const sizes = new Set([16, 32, 64]);
+    // 指定容量或大内存工作负载时，纳入目录实际套装和降级备选。
+    if (workload.minRamGB || profile.ramGB > 64) {
+      for (const i of list) if (i.specs.capacityGB >= 16) sizes.add(i.specs.capacityGB);
+    }
+    for (const gb of sizes) {
       const sized = list.filter(i => i.specs.capacityGB === gb);
       const dual = sized.filter(i => i.specs.modules === 2);
-      const base = dual.length ? dual : sized;
+      const base = dual.length && !workload.minRamGB ? dual : sized;
       // 同容量：最便宜的；DDR5 另取最便宜的 ≥6000 MT/s（游戏有收益）
       const cheapest = [...base].sort((a, b) => price(a) - price(b))[0];
       if (cheapest) picks.push(cheapest);
@@ -228,13 +234,16 @@ function ssdQuality(s) {
   return clamp(q);
 }
 
-function ssdCandidates(items, profile, { locked }) {
+function ssdCandidates(items, profile, { locked, workload }) {
   if (locked.SSD) return [locked.SSD];
   const pool = saneItems(items, 'SSD', i => String(i.specs.capacityGB)).filter(i => i.specs.capacityGB && !['series-low'].includes(i.estimateBasis));
   const out = [];
-  for (const gb of [512, 1000, 2000, 4000]) {
-    if (gb > profile.ssdGB * 2) continue;
-    const sized = pool.filter(i => Math.abs(i.specs.capacityGB - gb) <= gb * 0.07);
+  const sizes = new Set([512, 1000, 2000, 4000].filter(gb => gb <= profile.ssdGB * 2));
+  if (workload.minSsdGB) {
+    for (const i of pool) sizes.add(i.specs.capacityGB);
+  }
+  for (const gb of sizes) {
+    const sized = pool.filter(i => workload.minSsdGB ? i.specs.capacityGB === gb : Math.abs(i.specs.capacityGB - gb) <= gb * 0.07);
     const cheapest = [...sized].sort((a, b) => price(a) - price(b))[0];
     const good = sized.filter(i => ssdQuality(i) >= 0.75).sort((a, b) => price(a) - price(b))[0];
     for (const s of [cheapest, good]) if (s && !out.includes(s)) out.push(s);
@@ -355,18 +364,20 @@ function makeCompleter(items, { igpu, quiet, locked, workload = {}, diagnostics,
     // 按价格从低到高评估，遇到“无阻断项且风道依据已达目录可能的最好等级”即停：与全量排序结果相同。
     // 2.2.2：阻断性待核实项数量 → 风道依据（实测 PASS / 工程判断 CONDITIONAL / 未知）→ 机箱空间类待核实项数
     // → 完整成本（机箱价 + 必需风扇等附件）。2.2.1 只比机箱标价、不计另购风扇，30/36 套落在同一款 ¥154 机箱。
-    // 按标价从低到高评估；附件成本 ≥ 0，所以当最优已无阻断项、风道达最好等级且下一款标价已不低于最优完整成本时即停。
+    // 按标价从低到高评估；附件成本 ≥ 0，所以当最优已无阻断项、风道达最好等级且下一款标价已高于最优完整成本时即停。
     return cached(key, () => {
       let best = null;
       // 高负载（>450W）时，前面板进风结构已知为网孔的机箱优先（进风结构是实际散热依据，不是价格）
       const highLoad = (sustainedPower(cpu.specs, board.specs, workload) ?? 0) + (igpu || !gpu ? 0 : gpuPowerWatts(gpu.specs) ?? 0) > 450;
-      const better = (a, b) => a.blocking - b.blocking || a.rank - b.rank || a.unknown - b.unknown || (highLoad ? a.intake - b.intake : 0) || a.complete - b.complete;
+      const better = (a, b) => a.blocking - b.blocking || a.rank - b.rank || a.unknown - b.unknown || (highLoad ? a.intake - b.intake : 0) || a.complete - b.complete || a.conditions - b.conditions;
       for (const item of fitting) {
-        if (best && best.blocking === 0 && best.rank <= bestAirflowRank && best.unknown === 0 && (!highLoad || best.intake === 0) && price(item) >= best.complete) break;
+        if (best && best.blocking === 0 && best.rank <= bestAirflowRank && best.unknown === 0 && (!highLoad || best.intake === 0) && price(item) > best.complete) break;
         const checks = evaluateBuild({ CPU: cpu, GPU: gpu, MOTHERBOARD: board, COOLER: cool === 'STOCK' ? null : cool, PSU: psu, CASE: item }, { igpu, stockCooler: cool === 'STOCK', workload: { ...workload, quiet } });
         if (checks.some(x => x.status === FAIL)) { rejected(item, 'specification', '补齐电源、散热器、显卡后最终物理或供电检查失败'); continue; }
         const thermal = checks.find(x => x.id === 'caseAirflow');
         const cand = { item, blocking: checks.filter(x => x.blocking).length, rank: thermal?.status === PASS ? 0 : thermal?.status === CONDITIONAL ? 1 : 2,
+          // 同等风险、风道与含附件总价下，减少依赖推断的安装条件。
+          conditions: checks.filter(x => CASE_CHECK_IDS.has(x.id) && x.status === CONDITIONAL).length,
           unknown: checks.filter(x => CASE_CHECK_IDS.has(x.id) && x.status === UNKNOWN).length, intake: item.specs.frontIntake === 'mesh' ? 0 : 1,
           complete: price(item) + accessories(cpu, board, gpu, psu, item, cool).requiredCents };
         if (!best || better(cand, best) < 0) best = cand;
@@ -484,7 +495,7 @@ function fastScoreBuild(b, env, outer, checkCounts) {
   const ramGB = b.ram.specs.capacityGB ?? 0;
   const memory = memoryValue(ramGB, Math.max(profile.ramGB, workload.minRamGB ?? 0)) * (env.gaming && up(b.ram.specs.memoryType) === 'DDR5' && (b.ram.specs.speedMTs ?? 0) >= 6000 ? 1 : 0.95);
   const storage = 0.75 * clamp(Math.sqrt((b.ssd.specs.capacityGB ?? 0) / profile.ssdGB)) + 0.25 * ssdQuality(b.ssd);
-  const upgrade = (outer.boardMemSlots > (b.ram.specs.modules ?? 0) ? .3 : 0) + outer.baseUpgrade;
+  const upgrade = (b.ram.specs.modules > 0 && outer.boardMemSlots > b.ram.specs.modules ? .3 : 0) + outer.baseUpgrade;
   const conf = (outer.baseConfSum + (CONF[b.ram.priceConfidence] ?? .3) + (CONF[b.ssd.priceConfidence] ?? .3)) / outer.baseItemCount;
   const legacy = outer.baseLegacy + (b.ram.priceFlags?.includes('legacy') ? 1 : 0) + (b.ssd.priceFlags?.includes('legacy') ? 1 : 0);
   let trust = clamp(conf - 0.03 * checkCounts.cond - 0.15 * checkCounts.unknownCritical - 0.05 * checkCounts.unknown - LEGACY_TRUST_PENALTY * legacy);
@@ -525,8 +536,8 @@ export function enumerateBuilds(items, { scenarios = [], locked: lockedInput = {
   const cpus = cpuCandidates(items, profile, { igpu: igpuOnly || igpuLocked, locked, audit });
   const gpus = igpuOnly || igpuLocked ? [null] : gpuCandidates(items, profile, { locked, allowIgpu, audit, workload });
   const boards = boardCandidates(items, { igpu: igpuOnly || igpuLocked || gpus.includes(null), locked });
-  const rams = ramCandidates(items, profile, { locked });
-  const ssds = ssdCandidates(items, profile, { locked });
+  const rams = ramCandidates(items, profile, { locked, workload });
+  const ssds = ssdCandidates(items, profile, { locked, workload });
   // 性能参照值取全部候选里最好的（与预算无关，不同预算的评分才能比较）；评分里再开平方，体现边际收益递减
   const top = (list, f) => Math.max(1, ...list.filter(Boolean).map(f));
   const refs = {
@@ -732,8 +743,8 @@ function reasonsFor(b, profile) {
   }
   const bios = biosSupport(b.cpu.name, b.board.specs.chipset);
   r.MOTHERBOARD = b.board.locked ? '已锁定' : `${b.board.specs.chipset ?? ''}，${bios.status === PASS ? '原生支持这颗 CPU' : bios.status === CONDITIONAL ? '可能需要更新 BIOS' : 'BIOS 支持待核实'}${b.board.specs.vrmPhases ? `，供电 ${b.board.specs.vrmPhases} 相` : ''}${b.board.specs.pcieGen ? `，PCIe ${b.board.specs.pcieGen}.0` : ''}${b.board.specs.m2Slots != null ? `，${b.board.specs.m2Slots} 个 M.2` : ''}`;
-  r.RAM = b.ram.locked ? '已锁定' : `${b.ram.specs.memoryType} ${b.ram.specs.capacityGB}GB${b.ram.specs.modules === 2 ? ' 双通道' : ''}${b.ram.specs.speedMTs ? ` ${b.ram.specs.speedMTs}MT/s` : ''}（用途建议 ${profile.ramGB}GB）`;
-  r.SSD = b.ssd.locked ? '已锁定' : `${b.ssd.specs.capacityGB >= 1000 ? `${b.ssd.specs.capacityGB / 1000}TB` : `${b.ssd.specs.capacityGB}GB`}${b.ssd.specs.nand ? ` ${b.ssd.specs.nand}` : ''}${b.ssd.specs.dram === 'dram' ? '、有缓存' : b.ssd.specs.dram === 'hmb' ? '、HMB' : b.ssd.specs.dram === 'none' ? '、无缓存' : ''}`;
+  r.RAM = b.ram.locked ? '已锁定' : `${b.ram.specs.memoryType} ${b.ram.specs.capacityGB}GB${b.ram.specs.modules === 2 ? ' 2 条套装' : ''}${b.ram.specs.speedMTs ? ` ${b.ram.specs.speedMTs}MT/s` : ''}（用途建议 ${profile.ramGB}GB）`;
+  r.SSD = b.ssd.locked ? '已锁定' : `${b.ssd.specs.capacityGB >= 1000 ? `${b.ssd.specs.capacityGB / 1000}TB` : `${b.ssd.specs.capacityGB}GB`}${b.ssd.specs.nand ? ` ${b.ssd.specs.nand}` : ''}${b.ssd.specs.dram === 'dram' ? '、有缓存' : b.ssd.specs.dram === 'hmb' ? '、HMB' : b.ssd.specs.dram === 'none' ? '、无缓存' : ''}${b.ssd.specs.warrantyYears ? '、标注质保 ' + b.ssd.specs.warrantyYears + ' 年' : ''}`;
   const p = powerEstimate(b.cpu.specs, b.igpu ? null : b.gpu?.specs, { igpu: b.igpu });
   const gp = b.checks.find(c => c.id === 'gpuPower');
   r.PSU = b.psu.locked ? '已锁定' : `需要 ≥ ${p.selectionMinimum}W（计算需求 ${p.calculated ?? '未知'}W，厂商建议 ${p.manufacturer ?? '未提供'}W，采购下限 ${p.policyFloor}W），额定 ${b.psu.specs.ratedWatts}W${b.psu.specs.efficiency ? `，${b.psu.specs.efficiency}` : ''}${b.psu.specs.atxVersion ? `，ATX ${b.psu.specs.atxVersion}` : ''}${gp ? `；供电接口${gp.status === PASS ? '已确认' : gp.status === CONDITIONAL ? '需转接（见兼容性）' : '待核实'}` : ''}；满足品质下限里最便宜`;
@@ -884,14 +895,16 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     // 用途最低要求：本档有满足的组合就只在这些里挑；都不满足时用最好的并说明
     const req = MIN_REQUIREMENTS[key] ?? {};
     const minVram = Math.max(req.vramGB ?? 0, workload.minVramGB ?? 0);
+    const minRam = Math.max(workload.minRamGB ?? 0, req.ramGB?.(t.target) ?? 0);
     const minSsd = workload.minSsdGB ?? req.ssdGB ?? 0;
+    const ssdFloor = workload.minSsdGB ?? minSsd * 0.93;
     const unmet = b => [
       req.gpuGaming && !b.igpu && (b.gpu?.performance?.gaming?.index ?? 0) < req.gpuGaming && `显卡 2K 游戏指数 ≥ ${req.gpuGaming}`,
       req.gpuGaming && b.igpu && `需要独立显卡`,
       req.discreteGpu && b.igpu && '需要独立显卡（具体游戏目标帧率须实测）',
       minVram > (b.gpu?.specs.capacityGB ?? 0) && `显存 ≥ ${minVram}GB`,
-      req.ramGB && (b.ram.specs.capacityGB ?? 0) < req.ramGB(t.target) && `内存 ≥ ${req.ramGB(t.target)}GB`,
-      minSsd && (b.ssd.specs.capacityGB ?? 0) < minSsd * 0.93 && `硬盘 ≥ ${minSsd >= 1000 ? `${minSsd / 1000}TB` : `${minSsd}GB`}`,
+      (b.ram.specs.capacityGB ?? 0) < minRam && `内存 ≥ ${minRam}GB`,
+      minSsd && (b.ssd.specs.capacityGB ?? 0) < ssdFloor && `硬盘 ≥ ${minSsd >= 1000 ? `${minSsd / 1000}TB` : `${minSsd}GB`}`,
       workload.targetFps && b.benchmark?.unit === 'fps-average' && b.benchmark.value < workload.targetFps && `同测试组平均 FPS ≥ ${workload.targetFps}`,
     ].filter(Boolean);
     if (!pool.length) {
@@ -932,9 +945,9 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       // RAM or board luxuries, rather than hiding the missing core experience.
       const deficit = b => (req.gpuGaming ? Math.max(0, 1 - (b.gpu?.performance?.gaming?.index ?? 0) / req.gpuGaming) * 3 : 0)
         + (minVram ? Math.max(0, 1 - (b.gpu?.specs.capacityGB ?? 0) / minVram) * 3 : 0)
-        + (req.ramGB ? Math.max(0, 1 - b.ram.specs.capacityGB / req.ramGB(t.target)) : 0) + (req.discreteGpu && b.igpu ? 3 : 0)
-        + (minSsd ? Math.max(0, 1 - (b.ssd.specs.capacityGB ?? 0) / (minSsd * 0.93)) * 0.5 : 0);
-      const minDeficit = Math.min(...pool.map(deficit));
+        + (minRam ? Math.max(0, 1 - (b.ram.specs.capacityGB ?? 0) / minRam) : 0) + (req.discreteGpu && b.igpu ? 3 : 0)
+        + (minSsd ? Math.max(0, 1 - (b.ssd.specs.capacityGB ?? 0) / (ssdFloor)) * 0.5 : 0);
+      const minDeficit = pool.reduce((min, b) => Math.min(min, deficit(b)), Infinity);
       pool = pool.filter(b => deficit(b) <= minDeficit + .000001);
     }
     search.requirements = Map.groupBy(pool, b => b.gpu?.id);
@@ -1040,6 +1053,8 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       if (structural.length) riskSearch.structural = structural;
     }
     search.winner = best;
+    // 2.3.0：CPU 与显卡搭配评估（只解释取舍，不改变选择）：本档预算内、满足用途要求的组合中，把预算挪给 CPU / 显卡各会怎样
+    const pairing = assessPairing({ best, pool: (within.some(b => !unmet(b).length) ? within.filter(b => !unmet(b).length) : within), profile, key, objective: b => selectionValue(b, strategy, t.id, t.target), finalists: new Set(pool) });
     const notes = [];
     let sameAs;
     // 分别搜索各档，只有独立选出的结果相同才复用提示。
@@ -1055,7 +1070,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       const absolute = best.score.total - prevBuild.score.total;
       const relative = prevBuild.score.total > 0 ? absolute / prevBuild.score.total * 100 : 0;
       notes.push(`升级价值：评分代理绝对变化 ${absolute.toFixed(1)}、相对变化 ${relative.toFixed(1)}%；额外成本 ${yuan(best.total - prevBuild.total)}。`);
-      const tradeoff = tradeoffNotes(prevBuild, best, prevTier.label, { minRamGB: req.ramGB?.(t.target) ?? 0, minVramGB: minVram, minSsdGB: minSsd });
+      const tradeoff = tradeoffNotes(prevBuild, best, prevTier.label, { minRamGB: minRam, minVramGB: minVram, minSsdGB: minSsd });
       notes.push(...tradeoff.notes);
       tierTradeoffs.set(t.id, tradeoff);
     }
@@ -1080,6 +1095,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     if (cpuPerfMissing) notes.push(`CPU（${best.cpu.name}）缺少${profile.cpuMetric === 'gaming' ? '游戏指数' : '多核跑分'}，作为低预算兜底候选入选；性能无法比较，需核实是否满足使用需求。`);
     const scenarioEvidenceMissing = ((workload.targetFps || workload.benchmarkId || ['4k', 'ai', 'creator'].includes(key)) && !best.benchmark) || cpuPerfMissing;
     const recommendationStatus = best.total > t.target ? 'over_budget_alternative' : unmet(best).length ? 'degraded' : plan.compatibility.overall === UNKNOWN || scenarioEvidenceMissing ? 'verification_required' : plan.compatibility.overall === CONDITIONAL ? 'conditional' : 'feasible';
+    if (pairing) notes.push(`CPU 与显卡搭配：${pairing.summary}。`);
     notes.push(`性能依据：${plan.score.performanceBasis}；可信度 ${plan.score.confidence}，只可在相同场景与评分版本内比较。`);
     if (best.benchmark) notes.push(`指定测试组 ${best.benchmark.title ?? best.benchmark.game ?? best.benchmark.id}，${best.benchmark.value} ${best.benchmark.unit}。测试条件 ${best.benchmark.conditions}。来源 ${best.benchmark.sourceUrl}`);
     else if (workload.targetFps) notes.push(`${workload.game || '所选游戏'} / ${workload.quality || '未指定画质'}目标 ${workload.targetFps} FPS 缺少匹配测试组，结果待核实。`);
@@ -1103,6 +1119,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
         extraCents: b.total - best.total, reason: b.risk.blockingChecks.length
           ? `性能指标更高，仍需核实 ${b.risk.blockingChecks.length} 项关键风险` : '性能指标更高，当前策略更重视成本与整机搭配' })),
       ...(sameAs ? { sameAs } : {}),
+      ...(pairing ? { pairing } : {}),
       recommendationStatus, formalRecommendation: recommendationStatus === 'feasible', unmetRequirements: unmet(best), requirementsEvidence: scenarioEvidenceMissing ? 'UNKNOWN' : 'PROXY_OR_MEASURED', workload,
       notes: [...notes, ...(plan.igpu ? ['核显方案：不配独立显卡，用 CPU 自带核显。'] : []),
         `价格为参考价估算，不是报价。综合评分按“${profile.label}”的权重计算（${SCORING_VERSION}），只用于在候选之间比较，不代表实际帧数或 AI 吞吐。`] });

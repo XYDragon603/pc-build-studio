@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../src/version.mjs';
 // V2.2.1 / V2.2.2 批量测试：走真实 POST /api/v1/plans（隔离存储、本机目录），不需要逐一点击页面。
 //   基础矩阵：12 组场景 × 3 种策略（value / balanced / performance）× 每组三档 = 108 套
 //   额外测试：严格预算、锁定显卡、锁定主板、安静优先、包含外设、手动改价、指定 SSD 最低容量、指定 AI 显存、
@@ -212,9 +213,42 @@ const summary = {
 };
 await writeFile(join(output, 'batch-results.json'), JSON.stringify({ summary, runs: runs.map(({ raw, ...r }) => r) }, null, 2) + '\n');
 if (process.env.CC_RESULTS) await writeFile(process.env.CC_RESULTS, JSON.stringify({ summary, runs: runs.map(({ raw, ...r }) => r) }, null, 2) + '\n');
-const md = ['# V2.2.3 批量测试结果', '', `测试时间：${summary.testedAt}。命令：\`node scripts/batch-test.mjs\`。`, '',
+const md = ['# V' + APP_VERSION + ' 批量测试结果', '', `测试时间：${summary.testedAt}。命令：\`node scripts/batch-test.mjs\`。`, '',
   `共 ${summary.runs} 次请求，通过 ${summary.passed}，失败 ${summary.failed}；基础矩阵 ${summary.basePlans} 套方案。`, '',
   '| 测试组 | 请求数 | 失败 |', '|---|---:|---:|', ...Object.entries(summary.byGroup).map(([g, v]) => `| ${g} | ${v.runs} | ${v.failed} |`), '',
   '## 失败明细', '', ...runs.filter(r => !r.passed).flatMap(r => [`- [${r.group}] ${r.label}：${r.failures.join('；')}`]), runs.every(r => r.passed) ? '无' : '', ''];
+// 按基础矩阵中实际受影响的方案数排序，不把重复档位当成独立型号。
+const gaps = new Map();
+const prices = new Map();
+for (const { plan } of base108) {
+  const affected = new Set();
+  const parts = Object.fromEntries(plan.picks.map(p => [p.slot, p.item]));
+  for (const c of plan.compatibility?.checks ?? []) {
+    if (!['FAIL', 'UNKNOWN', 'CONDITIONAL'].includes(c.status)) continue;
+    const slots = { psuLength: ['CASE'], gpuCable: ['CASE', 'GPU'], caseAirflow: ['CASE'],
+      cpuCooling: ['COOLER', 'CPU'], ssdPcie: ['MOTHERBOARD', 'SSD'], gpuPower: ['PSU', 'GPU'],
+      psuWatts: ['PSU', 'GPU'], memorySpeed: ['MOTHERBOARD', 'RAM'], bios: ['MOTHERBOARD', 'CPU'] }[c.id];
+    const names = slots?.map(k => parts[k]?.name ?? '未单列').join(' / ') ?? '整机';
+    const key = [c.id, c.status, c.blocking, names].join('|');
+    if (affected.has(key)) continue;
+    affected.add(key);
+    const row = gaps.get(key) ?? { label: c.label, status: c.status, blocking: c.blocking, names, count: 0 };
+    row.count++;
+    gaps.set(key, row);
+  }
+  for (const { item } of plan.picks) {
+    if (item.priceEvidence?.level === 'verified_quote' && !item.priceStale) continue;
+    const row = prices.get(item.id) ?? { name: item.name, count: 0, level: item.priceEvidence?.level ?? 'none' };
+    row.count++;
+    prices.set(item.id, row);
+  }
+}
+const sorted = [...gaps.values()].sort((a, b) => Number(b.blocking) - Number(a.blocking) || b.count - a.count);
+const audit = ['# 配置核实清单', '', '统计基础矩阵 ' + base108.length + ' 套，包含重复档位。关联型号用于定位，具体缺失字段以单套检查为准。', '',
+  '| 优先级 | 检查 | 状态 | 关联型号 | 影响套数 |', '|---|---|---|---|---:|',
+  ...sorted.map(g => ['|', g.blocking ? '阻断' : '复核', '|', g.label, '|', g.status, '|', g.names, '|', g.count, '|'].join(' ')),
+  '', '## 待核价配件', '', '| 型号 | 证据 | 选用次数 |', '|---|---|---:|',
+  ...[...prices.values()].sort((a, b) => b.count - a.count).map(p => ['|', p.name, '|', p.level, '|', p.count, '|'].join(' ')), ''];
+await writeFile(join(output, 'verification.md'), audit.join('\n'));
 await writeFile(join(output, 'batch-summary.md'), md.join('\n'));
 console.log(JSON.stringify({ runs: summary.runs, passed: summary.passed, failed: summary.failed, basePlans: summary.basePlans, output }));

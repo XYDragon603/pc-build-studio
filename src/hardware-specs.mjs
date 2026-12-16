@@ -216,6 +216,14 @@ export function storageLink(cpu = {}, board = {}, ssd = {}, { cpuName = '' } = {
   const slots = m2Slots(board, cpuName);
   const missing = [];
   if (protocol === 'NVME' && !end) missing.push('SSD 端点 PCIe 版本 / 通道');
+  // 型号级规格不能替代逐槽拓扑。仅用于提示已知信息，不据此判定通过或冲突。
+  if (!slots.length && board.m2Summary) {
+    const { count, protocols, gen } = board.m2Summary;
+    const known = protocols.join(' / ') + (gen ? ' PCIe ' + gen + '.0' : '');
+    if (!protocols.includes(protocol)) missing.push(protocol + ' 协议支持情况');
+    missing.push(protocol === 'SATA' ? '插槽共享限制' : '逐槽来源、' + (gen ? '' : '代数、') + '通道数及共享限制');
+    return { status: 'UNKNOWN', missing, detail: '主板规格列出 ' + count + ' 个 M.2 接口（' + known + '）。仍需核实' + missing.join('；') + '。' };
+  }
   if (!slots.length) missing.push(`主板 M.2 插槽级数据（${board.m2Slots ? `目录只记录了 ${board.m2Slots} 个 M.2 接口，没有每个插槽的来源、代数与通道` : '插槽数量与规格'}）`);
   if (!slots.length) return { status: 'UNKNOWN', missing, detail: `无法计算 SSD 链路，缺少：${missing.join('；')}。` };
   const usable = slots.filter(sl => !sl.disabledByCpu && (!sl.supported_protocols.length || sl.supported_protocols.includes(protocol)) &&
@@ -274,7 +282,7 @@ export function pcieLink(cpu = {}, board = {}, device = {}, { storage = false, c
 
 // Additional persisted fields. Nested evidence is bounded JSON and is consumed
 // only when its required measurements and HTTPS source are present.
-export const HARDWARE_DETAIL_FIELDS = ['supportedBoardFormats', 'basePowerWatts', 'sustainedPowerWatts', 'cpuPowerLimitWatts', 'pcieLink', 'storagePcieLink', 'gpuPcieLink', 'm2Links', 'laneSharing', 'vendorCoolingWatts', 'coolingEvidence', 'thermalTests', 'frontIntake', 'intakePositions', 'exhaustPositions', 'includedFans', 'fanSizesMm', 'requiredFanCostCents', 'maxGpuHeightMm', 'maxGpuThicknessMm', 'expansionSlots', 'gpuCableClearanceMm', 'requiredCableClearanceMm', 'supportedPsuFormats', 'maxPsuLengthMm', 'psuLengthMm', 'psuFormFactor', 'radiatorPositions', 'radiatorConflicts', 'thicknessMm', 'slotWidth', 'specEvidence', 'workload'];
+export const HARDWARE_DETAIL_FIELDS = ['supportedBoardFormats', 'basePowerWatts', 'sustainedPowerWatts', 'cpuPowerLimitWatts', 'pcieLink', 'storagePcieLink', 'gpuPcieLink', 'm2Summary', 'm2Links', 'laneSharing', 'vendorCoolingWatts', 'coolingEvidence', 'thermalTests', 'frontIntake', 'intakePositions', 'exhaustPositions', 'includedFans', 'fanSizesMm', 'requiredFanCostCents', 'maxGpuHeightMm', 'maxGpuThicknessMm', 'expansionSlots', 'gpuCableClearanceMm', 'requiredCableClearanceMm', 'supportedPsuFormats', 'maxPsuLengthMm', 'psuLengthMm', 'psuFormFactor', 'radiatorPositions', 'radiatorConflicts', 'thicknessMm', 'slotWidth', 'specEvidence', 'workload'];
 HARDWARE_DETAIL_FIELDS.push('pcieGeneration', 'fanMounts', 'psuWidthMm', 'psuHeightMm', 'psuAtxBracketIncluded',
   'supportsPsuAtxAdapter', 'requiredPsuBracketCostCents', 'psuGpuCableMm', 'psuCpuCableMm', 'psuBoardCableMm',
   'gpuCablePathMm', 'cpuCablePathMm', 'boardCablePathMm', 'cpuMemoryMaxMTs', 'cpuMemoryByModules', 'cpuMemoryMaxMTsByType', 'memoryMaxMTs', 'memoryMaxMTsBasis', 'memoryOcMaxMTs',
@@ -321,6 +329,9 @@ export function hardwareDetails(input) {
     const textArrays = ['supportedBoardFormats', 'intakePositions', 'exhaustPositions', 'laneSharing', 'radiatorConflicts', 'supportedPsuFormats'];
     if (textArrays.includes(key) && !value.every(x => typeof x === 'string' && x.length <= 500)) throw new Error(`${key} 只接受字符串数组`);
     if (['pcieLink', 'storagePcieLink', 'gpuPcieLink'].includes(key) && (![1, 2, 3, 4, 5, 6, 7].includes(value.gen) || ![1, 2, 4, 8, 16, 32].includes(value.lanes))) throw new Error(`${key} PCIe 代数 / 通道数无效`);
+    if (key === 'm2Summary' && (!value || !Number.isInteger(value.count) || value.count < 1 || value.count > 64 ||
+        !Array.isArray(value.protocols) || !value.protocols.length || !value.protocols.every(p => ['NVME', 'SATA'].includes(p)) ||
+        (value.gen != null && ![1, 2, 3, 4, 5, 6, 7].includes(value.gen)))) throw new Error('M.2 接口概要无效');
     if (key === 'm2Links' && !value.every(l => l && ['NVME', 'SATA'].includes(l.protocol) && (l.protocol === 'SATA' || ([1, 2, 3, 4, 5, 6, 7].includes(l.gen) && [1, 2, 4].includes(l.lanes))))) throw new Error('M.2 链路无效');
     if (key === 'radiatorPositions' && !value.every(p => p && typeof p.position === 'string' && Array.isArray(p.sizesMm) && p.sizesMm.every(n => [120, 140, 240, 280, 360, 420].includes(n)))) throw new Error('冷排安装位置数据无效');
     if (key === 'thermalTests') for (const t of value) {

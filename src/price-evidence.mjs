@@ -74,7 +74,7 @@ export function flagPriceAnomalies(items) {
 }
 
 // 证据等级（高 → 低）。只由价格本身的性质决定；observedAt / quotedAt 只作说明，不参与等级。
-export const PRICE_EVIDENCE_LEVELS = ['verified_quote', 'user_quote', 'reference', 'estimate', 'suspect', 'none'];
+export const PRICE_EVIDENCE_LEVELS = ['verified_quote', 'paid_order', 'user_quote', 'reference', 'estimate', 'suspect', 'none'];
 const ESTIMATE_BASES = new Set(['spec-median', 'chip-median', 'model', 'class-median', 'series-low']);
 
 /** 规格页：与条目规格来源同一 URL，或厂商官网的产品 / 规格页（不是销售页） */
@@ -83,7 +83,9 @@ export function isSpecPageUrl(url, item = {}) {
   if (item.sourceUrl && url === item.sourceUrl && item.dataSource !== 'zol') return true;
   try {
     const u = new URL(url);
-    return /(^|\.)(asus|rog\.asus|msi|gigabyte|asrock|amd|intel|nvidia|colorful|maxsun|deepcool|thermalright|coolermaster|corsair|seasonic|lian-li|nzxt)\.com(\.cn)?$/i.test(u.hostname)
+    if (/^(www\.)?huntkey\.cn$/i.test(u.hostname) && u.pathname.startsWith('/product/')) return true;
+    if (/^(detail|product)\.zol\.com\.cn$/i.test(u.hostname)) return true;
+    return /(^|\.)(xfx|jginyue|huntkey|asus|rog\.asus|msi|gigabyte|asrock|amd|intel|nvidia|colorful|maxsun|deepcool|thermalright|coolermaster|corsair|seasonic|lian-li|nzxt)\.com(\.cn)?$/i.test(u.hostname)
       && !/(shop|store|buy)/i.test(u.hostname + u.pathname);
   } catch { return false; }
 }
@@ -104,12 +106,15 @@ export function priceEvidence(item) {
   if (record) {
     const url = record.sourceUrl ?? null;
     const specUrl = isSpecPageUrl(url, item);
-    if (record.priceType === 'verified' && record.quotedAt && url && !specUrl) { priceKind = 'verified_quote'; quotedAt = record.quotedAt; }
+    if (record.priceType === 'paid') {
+      priceKind = 'paid_order';
+      notes.push(record.sourceName + '，历史交易，不代表现货或当前售价');
+    } else if (record.priceType === 'verified' && record.quotedAt && url && !specUrl) { priceKind = 'verified_quote'; quotedAt = record.quotedAt; }
     else {
       priceKind = 'user_quote';
       if (record.priceType === 'verified') notes.push(specUrl ? '记录的链接是产品规格页，不是销售报价，按用户手动价处理' : '缺少真实报价时间或商品链接，按用户手动价处理');
     }
-    priceSourceUrl = specUrl ? null : url; priceSourceType = 'user'; observedAt = record.observedAt ?? null;
+    priceSourceUrl = specUrl ? null : url; priceSourceType = record.priceType === 'paid' ? record.platform : 'user'; observedAt = record.observedAt ?? null;
   } else if (item.estimateBasis === 'reference' && item.referencePriceCents > 0) {
     priceKind = 'reference'; priceSourceType = 'zol-reference'; priceSourceUrl = item.zolUrl ?? (item.dataSource === 'zol' ? item.sourceUrl : null); observedAt = item.priceObservedAt ?? null;
     notes.push('ZOL 参考价，不是实时商城报价');
@@ -132,4 +137,4 @@ export function priceEvidence(item) {
 }
 
 /** 自动推荐可用的价格证据（与 api.forPlans 一致）：已核实 / 用户 / 参考价 / 规格估算；可疑、系列起价、同类粗估不用 */
-export const PLAN_ELIGIBLE_LEVELS = new Set(['verified_quote', 'user_quote', 'reference', 'estimate']);
+export const PLAN_ELIGIBLE_LEVELS = new Set(['verified_quote', 'paid_order', 'user_quote', 'reference', 'estimate']);

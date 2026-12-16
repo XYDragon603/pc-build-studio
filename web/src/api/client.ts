@@ -134,6 +134,7 @@ export type EstimateBasis = 'reference' | 'model' | 'chip-median' | 'spec-median
 /** 用户价格记录（与规格分开存放，见 /prices） */
 export type PriceCondition = 'new' | 'used' | 'refurbished' | 'old-stock' | 'oem';
 export interface PriceRecord {
+  audit?: { level: PriceEvidence['level']; stale: boolean; notes: string[] };
   id: string;
   componentId: string;
   sku: string | null;
@@ -147,13 +148,14 @@ export interface PriceRecord {
   condition: PriceCondition;
   stockStatus: 'in_stock' | 'out_of_stock' | 'unknown';
   shippingCents: number;
-  priceType: 'reference' | 'verified' | 'manual' | 'estimate';
+  priceType: 'reference' | 'verified' | 'manual' | 'estimate' | 'paid';
+  platform?: 'jd' | 'tmall'; productId?: string; variantId?: string; paidTotalCents?: number; paidQuantity?: number;
   confidence: 'high' | 'medium' | 'low';
   note: string;
 }
-export type PriceRecordInput = Partial<Omit<PriceRecord, 'id'>> & { componentId: string; priceCents: number };
+export type PriceRecordInput = Partial<Omit<PriceRecord, 'id' | 'audit'>> & { componentId: string; priceCents: number };
 /** estimate = 参考估算；manual = 优先我的价格 */
-export type PriceMode = 'estimate' | 'manual';
+export type PriceMode = 'estimate' | 'manual' | 'paid';
 
 export interface CatalogItem {
   id: string;
@@ -248,6 +250,8 @@ export interface PlanResult extends RecommendResult {
   corePerformance?: { metric: number | null; vram: number; proxy: string | null; benchmark?: { id: string; title?: string; unit: string; value: number; game?: string; sourceUrl: string } };
   unmetRequirements?: string[];
   assessment?: { budget: 'met' | 'over'; requirements: 'met' | 'unmet' | 'unverified'; physical: string; safety: string; confidence: string; needsConfirmation: boolean; blockingChecks: string[] };
+  /** 2.3.0：CPU 与显卡搭配评估（只解释取舍，不改变选择） */
+  pairing?: PlanPairing;
   upgrades?: (Pick<PlanResult, 'id' | 'label' | 'targetCents' | 'igpu' | 'stockCooler' | 'additionalCosts' | 'peripherals' | 'compatibility' | 'totalCents' | 'picks'> & { reason: string; extraCents: number })[];
   recommendationStatus?: 'feasible' | 'conditional' | 'verification_required' | 'degraded' | 'over_budget_alternative' | 'infeasible';
   formalRecommendation?: boolean;
@@ -274,7 +278,7 @@ export interface PlanResult extends RecommendResult {
   /** 预算明细：输入预算、本档目标、允许上限（严格预算时）、与两者的差额 */
   budget?: { inputCents: number; targetCents: number; limitCents: number | null; overTargetCents: number; overInputCents: number };
   /** 整机兼容性（统一规则） */
-  compatibility?: { overall: 'PASS' | 'FAIL' | 'CONDITIONAL' | 'UNKNOWN'; checks: { id: string; label: string; status: string; detail: string; critical: boolean }[] };
+  compatibility?: { overall: 'PASS' | 'FAIL' | 'CONDITIONAL' | 'UNKNOWN'; checks: { id: string; label: string; status: string; detail: string; critical: boolean; blocking?: boolean; required_action?: string | null }[] };
   /** 这一档没有可行方案：原因、最低可行预算、调整建议（picks 为空） */
   infeasible?: boolean;
   reasons?: string[];
@@ -293,7 +297,7 @@ export type ScorePart = 'gpu' | 'cpu' | 'memory' | 'storage' | 'quality' | 'nois
 export type RecommendationStrategy = 'value' | 'balanced' | 'performance';
 export interface PlanRequest {
   strategy?: RecommendationStrategy;
-  workload?: { task?: string; game?: string; targetFps?: number; quality?: string; material?: string; ambientC?: number; cpuPowerLimitWatts?: number; minVramGB?: number; minSsdGB?: number; model?: string; benchmarkId?: string };
+  workload?: { task?: string; game?: string; targetFps?: number; quality?: string; material?: string; ambientC?: number; cpuPowerLimitWatts?: number; minVramGB?: number; minRamGB?: number; minSsdGB?: number; model?: string; benchmarkId?: string };
   budgetCents: number;
   scenarios: string[];
   peripherals?: ('MONITOR' | 'KEYBOARD' | 'MOUSE')[];
@@ -338,10 +342,38 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; ti
   return data as T;
 }
 
+export interface CollectionBatch {
+  token: string; at: string; category: string; url: string; cached: boolean; total: number;
+  rows: { id: string; name: string; before: number | null; cents: number; reason: string }[];
+}
+type Correction = { updatedAt: string; sourceUrl: string; specs: Record<string, unknown>; note: string;
+  fieldSources?: Record<string, { sourceUrl: string; updatedAt: string }> };
+export type ShopBatch = { at?: string; total: number; count: number; results: {id:string; name:string; cents?:number; label?:string; kind?:string; reason?:string; url?:string; spec?:string}[] };
+export type ShopOffer = { scope: string; platform: 'tmall' | 'jd'; spec: string; title: string; cents: number; label: string;
+  note: string; url: string; observedAt: string };
+export type PublicDealsReport = {
+  references: {model:string; cents:number; count:number; ids:string[]; postIds:string[]}[];
+  alerts: string[]; watches: { model: string; cents: number }[];
+  updatedAt: string | null;
+  sources: { url: string; error?: string; cached?: boolean }[];
+  rows: { id: string; title: string; shop: string; platform: string; label: string; publishedAt: string; url: string; model?: string; cents: number; caution: string }[];
+};
 export const api = {
+  shopBatch: (platform: 'jd' | 'tmall') => call<ShopBatch>('/shop-batch?platform='+platform),
+  shopOffers: (platform: 'jd' | 'tmall') => call<ShopOffer[]>('/shop-offers?platform='+platform),
+  watchDeal: (model: string, cents: number | null) => call<PublicDealsReport>('/deals/watch', { method: 'POST', body: { model, cents } }),
+  publicDeals: (refresh = false) => call<PublicDealsReport>('/deals', refresh ? { method: 'POST', body: {}, timeoutMs: 135000 } : {}),
+  maintenance: (params: URLSearchParams, signal: AbortSignal) => call<{ total: number; missing: number; revised: number;
+    items: { id: string; name: string; updatedAt: string | null }[] }>('/catalog/maintenance?' + params, { signal }),
+  collectionHistory: () => call<{ history: CollectionBatch[] }>('/catalog/collection').then(r => r.history),
+  collect: (body: { action: 'preview'; category: string; order: string; page: number; offline: boolean } |
+    { action: 'apply' | 'undo'; token: string; ids?: string[] }) =>
+    call<CollectionBatch>('/catalog/collection', { method: 'POST', body, timeoutMs: 25000 }),
+  specHistory: (id: string) => call<{ item: CatalogItem; current: Correction | null; previous: Correction | null }>('/catalog/' + id + '/specs'),
+  undoSpecs: (id: string, expected: string) => call<CatalogItem>('/catalog/' + id + '/specs?expected=' + encodeURIComponent(expected), { method: 'DELETE' }),
   scenarioBenchmarks: () => call<{ cohorts: { id: string; task: string; title?: string; game?: string; quality?: string; model?: string; resolution?: string }[] }>('/performance/scenarios').then(r => r.cohorts),
   qualityReport: () => call<{ generatedAt: string; itemCount: number; issueCount: number; counts: Record<string, number>; issues: unknown[] }>('/catalog/quality-report'),
-  correctSpecs: (id: string, input: { specs: object; sourceUrl: string; note?: string }) => call<CatalogItem>(`/catalog/${id}/specs`, { method: 'PUT', body: input }),
+  correctSpecs: (id: string, input: { specs: object; sourceUrl: string; note?: string; expected?: string }) => call<CatalogItem>(`/catalog/${id}/specs`, { method: 'PUT', body: input }),
   health: () => call<Health>('/health', { timeoutMs: 4000 }),
   template: () => call<ApiTemplate>('/templates/demo'),
   listBuilds: () => call<{ items: ApiBuildSummary[] }>('/builds').then(r => r.items),
@@ -354,13 +386,13 @@ export const api = {
   updateBuild: (id: string, input: ApiBuildInput & { version: number }) => call<ApiBuild>(`/builds/${id}`, { method: 'PUT', body: input }),
   deleteBuild: (id: string, version: number) => call<void>(`/builds/${id}`, { method: 'DELETE', body: { version } }),
   jdPrices: (skuIds: string[]) => call<JdLookup>('/quotes/jd', { method: 'POST', body: { skuIds }, timeoutMs: 15000 }),
-  plans: (body: PlanRequest) =>
-    call<{ plans: PlanResult[]; priceMeta?: PriceMeta }>('/plans', { method: 'POST', body, timeoutMs: 30000 }).then(r => r.plans),
+  plans: (body: PlanRequest, signal?: AbortSignal) =>
+    call<{ plans: PlanResult[]; priceMeta?: PriceMeta }>('/plans', { method: 'POST', body, signal, timeoutMs: 30000 }).then(r => r.plans),
   prices: (componentId?: string) => call<{ records: PriceRecord[] }>(`/prices${componentId ? `?componentId=${encodeURIComponent(componentId)}` : ''}`).then(r => r.records),
   addPrice: (input: PriceRecordInput) => call<PriceRecord>('/prices', { method: 'POST', body: input }),
   deletePrice: (id: string) => call<void>(`/prices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   importPrices: (format: 'csv' | 'json', content: string) =>
-    call<{ imported: number; errors: { row: number; message: string }[] }>('/prices/import', { method: 'POST', body: { format, content }, timeoutMs: 30000 }),
+    call<{ imported: number; skipped?: number; errors: { row: number; message: string }[] }>('/prices/import', { method: 'POST', body: { format, content }, timeoutMs: 30000 }),
   exportPricesJson: () => call<{ version: number; exportedAt: string; records: PriceRecord[] }>('/prices/export'),
   exportPricesCsv: async () => {
     const res = await fetch(BASE + '/prices/export?format=csv', { signal: AbortSignal.timeout(15000) });
@@ -378,3 +410,13 @@ export const api = {
   searchQuotes: (category: 'CPU' | 'GPU', query: string, mode: QuoteMode) =>
     call<QuoteReport>('/quotes/search', { method: 'POST', body: { category, query, mode }, timeoutMs: mode === 'live' ? 150000 : 15000 }),
 };
+
+export interface PlanPairing {
+  useCase: { key: string; label: string; cpuWeight: number; gpuWeight: number; lean: 'cpu' | 'gpu' | 'even'; text: string } | null;
+  current: { cpu: string; gpu: string; cpuMetric: number | null; gpuMetric: number | null; totalCents: number; cpuLabel: string; gpuLabel: string };
+  balance: { status: 'matched' | 'cpu-limited' | 'cpu-surplus' | 'unknown'; detail: string; cpuIndex?: number; gpuIndex?: number; recommendedCpuIndex?: number } | null;
+  alternatives: { id: string; label: string; cpu: string; gpu: string; totalCents: number; deltaCents: number; cpuChangePercent: number | null; gpuChangePercent: number | null; coreChangePercent: number | null; scoreChange: number; newBlockingChecks: string[]; why: string; summary: string }[];
+  evidence: { sameCondition: boolean; proxy: boolean; missing: string[]; cpuBasis: string; gpuBasis: string | null; notes: string[] };
+  pairsCompared: number;
+  summary: string;
+}

@@ -12,7 +12,7 @@ import { SCORING_VERSION, SOFTWARE_VERSION } from './scoring-profiles.mjs';
 export const APP_VERSION = SOFTWARE_VERSION;
 export const ENGINE_VERSION = SCORING_VERSION;
 /** 兼容性规则与输出结构版本：旧字段（bios / power / gpuPowerConnector …）由标准检查结果派生 */
-export const COMPATIBILITY_VERSION = '2.2.5';
+export const COMPATIBILITY_VERSION = '2.3.0-rc.1';
 /** 方案备份格式：1 = 2.2.4 及以前（只有 builds）；2 = 带版本元数据 */
 export const BACKUP_FORMAT = 2;
 

@@ -89,6 +89,11 @@ test('01 运行时报告实际版本、Git 提交、目录快照；数据文件�
   const plans = (await request('/plans', 'POST', { budgetCents: 500000, scenarios: ['office'] })).data;
   assert.equal(plans.meta.runtime.catalogSnapshotId, second.catalog.snapshotId);
   assert.equal(plans.meta.runtime.appVersion, APP_VERSION);
+  assert.equal(plans.meta.scheduler.status, 'miss');
+  const repeat = await request('/plans', 'POST', { budgetCents: 500000, scenarios: ['office'] });
+  assert.equal(repeat.data.meta.scheduler.status, 'hit');
+  const changed = await request('/plans', 'POST', { budgetCents: 510000, scenarios: ['office'] });
+  assert.equal(changed.data.meta.scheduler.status, 'miss');
 });
 
 // ---------- 2–4 价格证据 ----------

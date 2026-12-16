@@ -1,6 +1,6 @@
 {
   "name": "pc-pricing-validation",
-  "version": "0.1.0",
+  "version": "2.3.0-rc.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,9 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.mjs",
+    "shop:tmall": "npm run shop -- --tmall",
+    "shop": "desktop\\node_modules\\.bin\\electron.cmd desktop/shop.cjs",
+    "deals": "node scripts/public-deals.mjs",
     "catalog:import": "node scripts/import-buildcores.mjs",
     "catalog:zol": "node scripts/import-zol.mjs",
     "catalog:prices": "node scripts/import-zol.mjs --prices",

@@ -360,3 +360,13 @@ test('20 锁定配件及修改价格后全量重新校核', () => {
   if (pick(cheaper, 'GPU').id === gpu.id && pick(before, 'GPU').id === gpu.id) assert.ok(cheaper.totalCents < before.totalCents);
   assert.ok(cheaper.compatibility.checks.length > 10, '改价后重新完整校核');
 });
+
+test('同价同风道时优先已知电源限长，不为补齐资料强制加价', () => {
+  const items = catalog();
+  const original = items.find(i => i.category === 'CASE');
+  const known = { ...original, id: 'zzz-known', name: '有电源限长', specs: { ...original.specs, maxPsuLengthMm: 210 } };
+  const choose = () => pick(run([...items, known], 9000, { tierRatios: { balanced: 1 } }).plans[0], 'CASE').id;
+  assert.equal(choose(), known.id);
+  known.estimatedPriceCents += 5000;
+  assert.equal(choose(), original.id);
+});

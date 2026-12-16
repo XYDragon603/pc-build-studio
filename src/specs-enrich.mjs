@@ -1,3 +1,4 @@
+import { parseRamCapacity } from './ram-capacity.mjs';
 // 从 ZOL 参数表（rawParams）补全兼容性与品质评价需要的字段。目录加载时运行，不联网、不改原始数据。
 //
 // 原则：只解析写得明确的值；解析不出来就不写（交给兼容性规则判定为 UNKNOWN），不按型号名或价格推断。
@@ -283,6 +284,15 @@ export function enrichSpecs(item) {
       break;
     }
     case 'RAM': {
+      const value = raw['容量描述'] ?? raw['内存容量'];
+      const parsed = parseRamCapacity(value, item.name);
+      if (parsed.capacityConflict && s.capacityGB === parseRamCapacity(value).capacityGB) {
+        Object.assign(s, parsed);
+      } else if (s.capacityGB == null || s.capacityGB === parsed.capacityGB) {
+        keep('capacityGB', parsed.capacityGB);
+        keep('modules', parsed.modules);
+        keep('capacityConflict', parsed.capacityConflict);
+      }
       // 2.2.2：导入脚本先取“内存带宽”（PC5-51200 = 51200 MB/s）当频率，51200 MT/s 是错值。
       // 优先“内存主频”；只有带宽字段时按 PC 带宽 ÷ 8 换算为 MT/s（DDR 每次传输 8 字节）。
       if (s.speedMTs > 10000) {
@@ -305,6 +315,8 @@ export function enrichSpecs(item) {
       break;
     }
     case 'SSD': {
+      const warranty = String(raw['质保期限'] ?? '').trim().match(/^([1-9]\d?)\s*年$/);
+      if (warranty) keep('warrantyYears', Number(warranty[1]));
       // 2.2.2：闪存按每单元比特数规范化（bitsPerCell），保留厂商原始术语 nandVendorTerm。
       // 三星“3-bit MLC”是 TLC；ZOL 部分条目把 990 PRO 标成“MLC多层单元”（官方为 3-bit TLC，由修正数据纠正）
       const nandRaw = String(raw['闪存架构'] ?? '');

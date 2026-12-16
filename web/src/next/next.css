@@ -355,3 +355,49 @@
 .nx-prices-table td.nx-amount { text-align: right; white-space: nowrap; }
 .nx-prices-errors { margin: 0; padding-left: 18px; font-size: 12px; color: var(--danger); max-height: 160px; overflow: auto; }
 .nx-prices-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.nx-review summary { cursor: pointer; font-size: 13px; }
+.nx-review summary strong { display: block; font-size: 12px; margin-top: 4px; color: var(--ink); }
+.nx-review li { margin-block: 8px; line-height: 1.6; overflow-wrap: anywhere; }
+
+.nx-collect summary, .nx-maintain summary { cursor: pointer; padding-block: 7px; }
+.nx-collect details details { padding-left: 14px; font-size: 13px; }
+.nx-collect [role=status]:empty { display: none; }
+.nx-review-list { max-height: 340px; overflow: auto; }
+.nx-review-list label { display: grid; grid-template-columns: auto 1fr auto minmax(90px,auto); gap: 12px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--line-strong); font-size: 13px; }
+.nx-review-list small { color: var(--ink-2); }
+.nx-review-list label:has(:checked) { background: var(--surface); color: var(--brand-deep); }
+.nx-maintain p, .nx-collect p { font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+.nx-maintain fieldset { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.nx-maintain fieldset label { display: inline-flex; align-items: center; margin-right: 8px; }
+@media(max-width: 700px) {
+  .nx-review-list label { grid-template-columns: auto 1fr; }
+  .nx-review-list span:last-of-type, .nx-review-list small { grid-column: 2; }
+  .nx-maintain .wide, .nx-prices .nx-price-form .wide { grid-column: 1 / -1; }
+}
+
+.nx-maintain-row { display:flex; align-items:center; justify-content:space-between; text-align:left; background:var(--surface); color:var(--ink); padding:8px 12px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); gap:12px; cursor:pointer; }
+.nx-maintain-row:hover { border-color:var(--accent); color:var(--brand-deep); }
+.nx-maintain-row small { flex-shrink:0; }
+
+.nx-order { font-size: 14px; line-height: 1.6; }
+.nx-order textarea { width:100%; min-height:160px; padding:12px; font: inherit; border:1px solid var(--line-strong); border-radius:var(--radius-sm); resize:vertical; }
+.nx-order p { margin:0; }
+.nx-order input[type=file] { display:block; margin-top:6px; max-width:100%; }
+.nx-order [role=status] { max-height:140px; overflow:auto; }
+.nx-order [role=status]:empty { display:none; }
+
+.nx-deal-list { max-height: 360px; overflow: auto; }
+.nx-deal-list > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 15px; font-size: 14px; padding: 10px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.nx-deal-list small { grid-column: 1 / -1; color: var(--ink-2); }
+.nx-deal-list strong { max-width: 15em; }
+@media (max-width: 650px) { .nx-deal-list > div { grid-template-columns: 1fr; } }
+
+.nx-trend { display: grid; gap: 10px; padding: 14px; background: var(--accent-soft); border-radius: 12px; font-size: 14px; }
+.nx-trend-bars { display: grid; gap: 5px; max-height: 170px; overflow: auto; }
+.nx-trend-bars a { display: grid; grid-template-columns: 8em 1fr 7em; gap: 6px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.nx-trend-bars i { height: 7px; border-radius: 4px; background: var(--accent); }
+.nx-trend-bars strong { text-align: right; }
+
+.nx-compare-price { display:flex; align-items:center; gap: 6px 14px; flex-wrap:wrap; font-size:13px; }
+.nx-compare-price button { margin-left:8px; }

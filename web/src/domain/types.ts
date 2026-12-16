@@ -121,7 +121,7 @@ export interface Candidate {
 
 /** 价格证据（2.2.5）：规格来源与报价来源分开；等级由价格性质决定，观察时间更新不提升等级 */
 export interface PriceEvidence {
-  level: 'verified_quote' | 'user_quote' | 'reference' | 'estimate' | 'suspect' | 'none';
+  level: 'verified_quote' | 'paid_order' | 'user_quote' | 'reference' | 'estimate' | 'suspect' | 'none';
   priceKind?: PriceEvidence['level'];
   suspect?: boolean;
   specSourceUrl?: string | null;

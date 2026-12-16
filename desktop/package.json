@@ -1,7 +1,7 @@
 {
   "name": "pc-builder-desktop",
   "productName": "装机工作台",
-  "version": "0.1.0",
+  "version": "2.3.0-rc.3",
   "private": true,
   "description": "装机工作台桌面程序（Electron 外壳，读取上级目录的项目代码与数据）",
   "main": "main.cjs",
@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "electron": "^45.4.1"
+    "electron": "^45.4.1",
+    "playwright-core": "^1.66.0"
   }
 }

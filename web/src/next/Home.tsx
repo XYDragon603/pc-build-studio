@@ -1,5 +1,5 @@
 import { FileClock, Gamepad2, Loader2, MonitorPlay, Recycle, ShieldAlert, ShieldCheck, Sparkles, Tags, VolumeX, Wallet } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type PlanResult, type PriceMode, type RecommendationStrategy } from '../api/client';
 import { formatYuan } from '../domain/money';
 import { PURPOSES, purposeScenario, type Purpose } from '../domain/purposes';
@@ -23,7 +23,7 @@ export interface PlanGeneration {
   allowUsed?: boolean;
   allowModified?: boolean;
   strategy?: RecommendationStrategy;
-  workload?: { task?: string; game?: string; targetFps?: number; material?: string; quality?: string; minVramGB?: number; minSsdGB?: number; model?: string; benchmarkId?: string };
+  workload?: { task?: string; game?: string; targetFps?: number; material?: string; quality?: string; minVramGB?: number; minRamGB?: number; minSsdGB?: number; model?: string; benchmarkId?: string };
   plans: PlanResult[];
 }
 
@@ -46,6 +46,8 @@ export function scenariosOf(purpose: Purpose, quiet: boolean): string[] {
 }
 
 export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet, generation, onPlans, onChoose, draft, onResume }: Props) {
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState(String(budgetYuan));
@@ -55,6 +57,7 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
   const [allowUsed, setAllowUsed] = useState(generation?.allowUsed ?? false);
   const [strategy, setStrategy] = useState<RecommendationStrategy>(generation?.strategy ?? 'balanced');
   const [minVram, setMinVram] = useState(String(generation?.workload?.minVramGB ?? ''));
+  const [minRam, setMinRam] = useState(String(generation?.workload?.minRamGB ?? ''));
   const [minSsd, setMinSsd] = useState(String(generation?.workload?.minSsdGB ?? ''));
   const [allowModified, setAllowModified] = useState(generation?.allowModified ?? false);
   const [model, setModel] = useState(generation?.workload?.model ?? '');
@@ -74,7 +77,7 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
   const selectedTask = tasks[purpose].some(([id]) => id === task) ? task : tasks[purpose][0][0];
   const matchingBenchmarks = benchmarks.filter(b => b.task === selectedTask);
   const selectedBenchmark = matchingBenchmarks.find(b => b.id === benchmarkId);
-  const workload = { task: selectedTask, ...(selectedBenchmark ? { benchmarkId: selectedBenchmark.id } : {}), ...(purpose === '1080p' ? { game: selectedBenchmark?.game ?? game, quality: selectedBenchmark?.quality ?? quality, ...(Number(fps) > 0 ? { targetFps: Number(fps) } : {}) } : {}), ...(purpose === 'creator' ? { material } : {}), ...(purpose === 'ai' ? { model: selectedBenchmark?.model ?? model, ...(Number(minVram) > 0 ? { minVramGB: Number(minVram) } : {}) } : {}), ...(Number(minSsd) > 0 ? { minSsdGB: Number(minSsd) } : {}) };
+  const workload = { task: selectedTask, ...(selectedBenchmark ? { benchmarkId: selectedBenchmark.id } : {}), ...(purpose === '1080p' ? { game: selectedBenchmark?.game ?? game, quality: selectedBenchmark?.quality ?? quality, ...(Number(fps) > 0 ? { targetFps: Number(fps) } : {}) } : {}), ...(purpose === 'creator' ? { material } : {}), ...(purpose === 'ai' ? { model: selectedBenchmark?.model ?? model, ...(Number(minVram) > 0 ? { minVramGB: Number(minVram) } : {}) } : {}), ...(Number(minRam) > 0 ? { minRamGB: Number(minRam) } : {}), ...(Number(minSsd) > 0 ? { minSsdGB: Number(minSsd) } : {}) };
 
   const textBudget = (value: string) => {
     const n = Math.round(Number(value.replace(/[^\d]/g, '')));
@@ -90,23 +93,27 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
   const scenarios = scenariosOf(purpose, quiet);
   const current = generation?.budgetCents === textBudget(text) * 100 && generation.scenarios.join(',') === scenarios.join(',')
     && !!generation.peripherals === withPeripherals && !!generation.strict === strict
-    && (generation.priceMode ?? 'estimate') === priceMode && !!generation.allowUsed === (priceMode === 'manual' && allowUsed)
+    && (generation.priceMode ?? 'estimate') === priceMode && !!generation.allowUsed === (priceMode !== 'estimate' && allowUsed)
     && (generation.strategy ?? 'balanced') === strategy && !!generation.allowModified === allowModified && (!generation.workload || JSON.stringify(generation.workload) === JSON.stringify(workload)) ? generation : null;
   const fullPlans = current?.plans.filter(p => !p.infeasible && p.picks.length + Number(p.igpu) + Number(p.stockCooler) === 8) ?? [];
   const lowest = fullPlans.length ? Math.min(...fullPlans.map(p => p.totalCents)) : null;
 
   const generate = async () => {
     const budgetCents = commitText(text) * 100;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
     setLoading(true);
     setError(null);
     try {
-      const used = priceMode === 'manual' && allowUsed;
-      const plans = await api.plans({ budgetCents, scenarios, peripherals: withPeripherals ? ['MONITOR', 'KEYBOARD', 'MOUSE'] : [], maxOverPercent: strict ? 0 : null, priceMode, allowUsed: used, allowModified, strategy, workload });
+      const used = priceMode !== 'estimate' && allowUsed;
+      const plans = await api.plans({ budgetCents, scenarios, peripherals: withPeripherals ? ['MONITOR', 'KEYBOARD', 'MOUSE'] : [], maxOverPercent: strict ? 0 : null, priceMode, allowUsed: used, allowModified, strategy, workload }, request.signal);
+      if (request.signal.aborted) return;
       onPlans({ budgetCents, scenarios, peripherals: withPeripherals, strict, priceMode, allowUsed: used, allowModified, plans, strategy, workload });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '生成方案失败');
+      if (!request.signal.aborted) setError(e instanceof Error ? e.message : '生成方案失败');
     } finally {
-      setLoading(false);
+      if (pending.current === request) { pending.current = null; setLoading(false); }
     }
   };
 
@@ -148,6 +155,9 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
           <div className="nx-ask-field"><label>模型<input value={selectedBenchmark?.model ?? model} readOnly={Boolean(selectedBenchmark?.model)} maxLength={100} onChange={e => setModel(e.target.value)} /></label></div>
           <div className="nx-ask-field"><label>最低显存 GB<input type="number" min={1} max={512} value={minVram} onChange={e => setMinVram(e.target.value)} /></label></div>
         </>}
+        <div className="nx-ask-field"><label>最低内存<select value={minRam} onChange={e => setMinRam(e.target.value)}>
+          <option value="">按用途默认</option>{[16, 24, 32, 48, 64, 96, 128].map(gb => <option key={gb} value={gb}>{gb}GB</option>)}
+        </select></label></div>
         <div className="nx-ask-field" title="默认按用途：办公 / 1080p 512GB，2K / 4K / 剪辑 / AI 1TB；预算够时会考虑更大容量。容量不足的方案会明确标出。"><label>最低硬盘<select value={minSsd} onChange={e => setMinSsd(e.target.value)}>
           <option value="">按用途默认</option>{[['512', '512GB'], ['1000', '1TB'], ['2000', '2TB'], ['4000', '4TB']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select></label></div>
@@ -171,10 +181,12 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
             <select id="nx-price-mode" value={priceMode} onChange={e => setPriceMode(e.target.value as PriceMode)}>
               <option value="estimate">参考估算</option>
               <option value="manual">优先我的价格</option>
+              <option value="paid">近30天订单实付优先</option>
             </select>
           </label>
         </div>
-        {priceMode === 'manual' && (
+        {priceMode === 'paid' && <p className="nx-muted">按最近 30 天内最新成交单价估算，缺少成交记录时用目录价。历史实付不保证现价。</p>}
+        {priceMode !== 'estimate' && (
           <label className="nx-toggle nx-quiet" title="把你录入的二手、翻新、拆机价也纳入；默认只用全新和库存新品">
             <Recycle size={18} aria-hidden /> 接受二手价
             <input type="checkbox" role="switch" checked={allowUsed} onChange={e => setAllowUsed(e.target.checked)} />
@@ -186,6 +198,7 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
         </label>
         <div className="nx-ask-actions">
           {draft && <button type="button" className="nx-btn nx-btn-outline" onClick={onResume} title={draft.name}><FileClock size={17} /> 继续草稿</button>}
+          {loading && <button type="button" className="nx-btn nx-btn-outline" onClick={() => pending.current?.abort()}>取消生成</button>}
           <button type="submit" className="nx-btn nx-btn-primary" disabled={loading}>
             {loading ? <Loader2 className="spin" /> : <Sparkles />} 生成方案
           </button>

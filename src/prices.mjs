@@ -9,15 +9,15 @@
 //   estimate  参考估算（默认）：用目录估算价
 //   manual    优先我的价格：配件有有效的用户记录时用最新一条，否则用目录估算价
 // 过期：目录参考价超过 14 天、用户记录超过 30 天未更新标记为过期（仍可使用，界面提示）。
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { invalid } from './api-error.mjs';
 import { priceEvidence } from './price-evidence.mjs';
 
 export const CONDITIONS = ['new', 'used', 'refurbished', 'old-stock', 'oem'];
 export const STOCK = ['in_stock', 'out_of_stock', 'unknown'];
-export const PRICE_TYPES = ['reference', 'verified', 'manual', 'estimate'];
+export const PRICE_TYPES = ['reference', 'verified', 'manual', 'estimate', 'paid'];
 export const CONDITION_LABELS = { new: '全新', used: '二手', refurbished: '翻新', 'old-stock': '库存旧货', oem: 'OEM / 拆机' };
-export const TYPE_LABELS = { reference: '商品参考价', verified: '已核实商城报价', manual: '手动输入', estimate: '历史估算' };
+export const TYPE_LABELS = { paid: '订单实付（历史）', reference: '商品参考价', verified: '已核实商城报价', manual: '手动输入', estimate: '历史估算' };
 export const STALE_DAYS = { catalog: 14, user: 30 };
 const FILE = 'prices.json';
 const DAY = 24 * 3600 * 1000;
@@ -59,6 +59,30 @@ export function normalizeRecord(input, now = new Date()) {
   if (!Number.isSafeInteger(shippingCents) || shippingCents < 0 || shippingCents > 1000000) throw invalid('shippingCents 无效');
   const confidence = input.confidence ?? (priceType === 'verified' ? 'high' : priceType === 'manual' ? 'medium' : 'low');
   if (!['high', 'medium', 'low'].includes(confidence)) throw invalid('confidence 只能是 high、medium、low');
+  if (priceType === 'paid') {
+    const { platform, productId, variantId } = input;
+    if (!['jd','tmall'].includes(platform) || !input.observedAt || shippingCents !== 0 || stockStatus !== 'unknown') {
+      throw invalid('成交记录需标明平台与付款时间，实付已含运费，不能声明当前库存');
+    }
+    const paidTotalCents = Number(input.paidTotalCents);
+    const paidQuantity = Number(input.paidQuantity);
+    if (!Number.isSafeInteger(paidQuantity) || paidQuantity < 1 || paidQuantity > 999 ||
+        !Number.isSafeInteger(paidTotalCents) || paidTotalCents < 1 || Math.round(paidTotalCents / paidQuantity) !== priceCents) {
+      throw invalid('成交总额、数量与折算单价不一致');
+    }
+    const product = String(productId ?? '');
+    const variant = String(variantId ?? '');
+    if ((product && !/^[1-9]\d{3,23}$/.test(product)) || (variant && (platform !== 'tmall' || !product || !/^[1-9]\d{3,23}$/.test(variant)))) throw invalid('商品编号或规格编号格式无效');
+    const source = platform === 'jd' ? '京东' : '天猫';
+    const link = !product ? null : platform === 'jd' ? 'https://item.jd.com/' + product + '.html'
+      : 'https://detail.tmall.com/item.htm?id=' + product + (variant ? '&skuId=' + variant : '');
+    const id = createHash('sha256').update(JSON.stringify([componentId, platform, product, variant,
+      observedAt.toISOString(), paidQuantity, paidTotalCents, condition])).digest('hex');
+    return { id, componentId, platform, productId: product, variantId: variant, paidTotalCents, paidQuantity,
+      priceType, priceCents, currency, condition, stockStatus, shippingCents: 0, confidence: 'medium',
+      sourceUrl: link, sourceName: source + '订单实付', observedAt: observedAt.toISOString(), recordedAt: now.toISOString(),
+      quotedAt: null, sku: null, note: '用户导入 · ' + paidQuantity + ' 件实付 ¥' + (paidTotalCents / 100).toFixed(2) + '（含运费）' };
+  }
   return {
     id: typeof input.id === 'string' && /^[a-z0-9-]{8,64}$/.test(input.id) ? input.id : randomUUID(),
     componentId, sku: input.sku ? String(input.sku).slice(0, 80) : null, priceCents, currency, sourceName, sourceUrl,
@@ -101,20 +125,28 @@ export class PriceStore {
         ok.push(r);
       } catch (error) { errors.push({ row: index + 1, message: error.message }); }
     });
+    let skipped = 0;
     if (ok.length) {
       await this.store.withLock('prices.lock', async () => {
         const records = await this.list();
-        const ids = new Set(ok.map(r => r.id));
-        await this.store.write(FILE, { records: [...records.filter(r => !ids.has(r.id)), ...ok] });
+        const existing = new Set(records.map(r => r.id));
+        const accepted = ok.filter(r => {
+          if (r.priceType !== 'paid') return true;
+          if (existing.has(r.id)) { skipped++; return false; }
+          existing.add(r.id);
+          return true;
+        });
+        const ids = new Set(accepted.map(r => r.id));
+        if (accepted.length) await this.store.write(FILE, { records: [...records.filter(r => !ids.has(r.id)), ...accepted] });
       });
     }
-    return { imported: ok.length, errors };
+    return { imported: ok.length - skipped, errors, ...(skipped ? { skipped } : {}) };
   }
 }
 
 // ---------- CSV ----------
 
-export const CSV_COLUMNS = ['componentId', 'priceCents', 'currency', 'sourceName', 'sourceUrl', 'observedAt', 'condition', 'stockStatus', 'shippingCents', 'priceType', 'confidence', 'sku', 'note', 'quotedAt'];
+export const CSV_COLUMNS = ['componentId', 'priceCents', 'currency', 'sourceName', 'sourceUrl', 'observedAt', 'condition', 'stockStatus', 'shippingCents', 'priceType', 'confidence', 'sku', 'note', 'quotedAt', 'platform', 'productId', 'variantId', 'paidTotalCents', 'paidQuantity'];
 
 const csvCell = v => {
   const s = v == null ? '' : String(v);
@@ -150,6 +182,14 @@ export function parseCsv(text) {
 
 // ---------- 价格模式 ----------
 
+// 列表和推荐共用判断，导出时保留用户录入的原始声明。
+export function auditPrice(item, record, now = Date.now()) {
+  const evidence = priceEvidence({ ...item, priceRecord: record });
+  const stale = isStale(record.observedAt, 'user', now) ||
+    (record.priceType === 'verified' && !!record.quotedAt && isStale(record.quotedAt, 'user', now));
+  return { evidence, stale };
+}
+
 /**
  * 按价格模式给配件定价：manual 模式下有有效用户记录的用最新一条（含运费），否则用目录估算价。
  * allowUsed=false 时忽略二手 / 翻新 / 拆机记录；preferInStock 时忽略明确无货的记录。
@@ -159,15 +199,17 @@ export function applyPriceMode(items, records, { mode = 'estimate', allowUsed = 
   const usable = records.filter(r => (allowUsed || ['new', 'old-stock'].includes(r.condition)) && !(preferInStock && r.stockStatus === 'out_of_stock'));
   const latest = new Map();
   for (const r of usable) {
+    if (mode === 'paid' ? r.priceType !== 'paid' || isStale(r.observedAt, 'user', now) : r.priceType === 'paid') continue;
     const prev = latest.get(r.componentId);
     if (!prev || r.observedAt > prev.observedAt) latest.set(r.componentId, r);
   }
   return items.map(item => {
-    const record = mode === 'manual' ? latest.get(item.id) : null;
+    const record = mode === 'manual' || mode === 'paid' ? latest.get(item.id) : null;
     if (record) {
-      const priced = { ...item, estimatedPriceCents: record.priceCents + record.shippingCents, estimateBasis: record.priceType === 'verified' ? 'verified' : 'manual',
-        priceConfidence: record.confidence, possiblyStale: false, priceSource: 'user', priceRecord: record, priceStale: isStale(record.observedAt, 'user', now) };
-      return { ...priced, priceEvidence: priceEvidence(priced) };
+      const { evidence, stale } = auditPrice(item, record, now);
+      const priced = { ...item, estimatedPriceCents: record.priceCents + record.shippingCents, estimateBasis: evidence.level === 'verified_quote' && !stale ? 'verified' : 'manual',
+        priceConfidence: record.confidence, possiblyStale: false, priceSource: 'user', priceRecord: record, priceStale: stale };
+      return { ...priced, priceEvidence: evidence };
     }
     return item.estimatedPriceCents > 0 ? { ...item, priceSource: 'catalog', priceStale: isStale(item.priceObservedAt, 'catalog', now) } : item;
   });

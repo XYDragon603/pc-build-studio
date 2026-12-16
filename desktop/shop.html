@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>装机工作台 · Chrome 天猫查价</title>
+<style>
+body{margin:12px 16px;background:#eff6ff;color:#193351;font:14px "Microsoft YaHei",sans-serif}
+div{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+input,button,select{min-width:0;border:1px solid #bfcee3;padding:6px 10px;border-radius:6px;font:inherit;background:white}
+button{cursor:pointer;color:#164990}button.primary{background:#185ad5;color:white}input{flex:1}
+p{margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#progress{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#batch{background:#176841;color:white}
+</style>
+<div><b>Chrome 查价</b><button id="tmall">天猫首页</button><button id="clear">清除登录</button>
+<input id="url" placeholder="配件型号（如 9700X 盒装）或天猫商品链接"><button id="open">搜索 / 打开</button><button id="refresh">刷新当前页</button><button id="retry">重试商品页</button><button id="read" class="primary">读取到手价</button></div>
+<div><select id="found"><option>未读取</option></select><input id="spec" placeholder="确认商品型号和规格（必填）" maxlength="120">
+<input id="note" placeholder="优惠条件，如会员、用券、地区" maxlength="80"><button id="save">确认保存</button></div>
+<div><select id="mode"><option value="default">常用 CPU · 3 款盒装</option><option value="custom">指定目录型号</option><option value="all">全部国内目录</option></select>
+<input id="targets" hidden placeholder="如 9700X,9600X，或完整目录名称">
+<button id="batch">一键更新价格</button><button id="resume" hidden>验证后继续</button><button id="stop" hidden>停止</button><span id="progress" role="status">逐件核对规格，跳过不确定的报价</span></div>
+<p id="site"></p><p id="msg">请在专用 Chrome 窗口登录天猫。采集时保持窗口打开，关闭控制面板会一并关闭查价浏览器。</p>
+<script src="shop-ui.js"></script></html>

@@ -250,3 +250,29 @@ test('12 不同预算、用途、策略的结果互不串用（无跨请求缓�
   assert.notEqual(strip(a1), strip(c));
   assert.notEqual(strip(a1), strip(b));
 });
+
+test('明确容量下限时纳入 48/96GB 套装和 4TB 硬盘，排除容量冲突', () => {
+  for (const gb of [48, 96]) {
+    const items = makeCatalog().filter(i => i.category !== 'RAM' || i.specs.capacityGB < gb);
+    const kit = ram(1100, 'DDR5', gb, 6000);
+    const conflict = ram(800, 'DDR5', gb, 6000);
+    conflict.specs.capacityConflict = '待核对';
+    const { plans: [plan] } = optimizePlans([...items, kit, conflict], {
+      scenarios: ['1080p'], budgetCents: 1600000, tierRatios: { balanced: 1 },
+      workload: { minRamGB: gb, minSsdGB: 4000 }, maxOverPercent: 0,
+    });
+    assert.equal(plan.picks.find(p => p.slot === 'RAM')?.item.id, kit.id);
+    assert.equal(plan.picks.find(p => p.slot === 'SSD')?.item.specs.capacityGB, 4000);
+    assert.deepEqual(plan.unmetRequirements, []);
+  }
+});
+
+test('无法达到明确容量时列出缺口，不能把 960GB 当成用户指定的 1TB', () => {
+  const items = makeCatalog().filter(i => i.category !== 'SSD');
+  const { plans: [plan] } = optimizePlans([...items, ssd(350, 960)], {
+    scenarios: ['2k'], budgetCents: 1200000, tierRatios: { balanced: 1 },
+    workload: { minRamGB: 96, minSsdGB: 1000 },
+  });
+  assert.deepEqual(plan.unmetRequirements, ['内存 ≥ 96GB', '硬盘 ≥ 1TB']);
+  assert.equal(plan.formalRecommendation, false);
+});
