@@ -1,5 +1,5 @@
 import { fanMountCapacity, requiredCaseFans } from './accessories.mjs';
-import { capacityCovers, coolingCapacity, coolingEvidenceBreakdown, powerLimitOption, VENDOR_RATING_MAX_W } from './thermal-evidence.mjs';
+import { capacityCovers, coolingCapacity, coolingEvidenceBreakdown, isUserThermalTest, powerLimitOption, VENDOR_RATING_MAX_W } from './thermal-evidence.mjs';
 // Shared, explicit physical formats. Product names and case exterior dimensions
 // are never used as evidence of motherboard support.
 export const BOARD_FORMATS = ['MINI-ITX', 'MICRO ATX', 'ATX', 'EATX'];
@@ -183,7 +183,7 @@ export function coolerThermalCheck(cpu, cooler, pc, board = {}, workload = {}, {
     ...coolingEvidenceBreakdown(cooler ?? {}, { stock, cpu, quiet: workload.quiet }), appliedPowerLimitW: limited ?? null, sustainedTempC: null };
   if (capacityCovers(cap, watts)) {
     return { status: 'CONDITIONAL', critical: false, evidence,
-      detail: `CPU 持续负载 ${watts}W${limitNote}。依据：${cap.basis}${cap.sourceUrl ? `（${cap.sourceUrl}）` : ''}，覆盖 ${cap.watts}W。${cap.level === 'measured' ? '测试平台与本机机箱风道不同，' : ''}本机持续满载温度${workload.quiet ? '与噪音' : ''}仍需实测确认。` };
+      detail: `CPU 持续负载 ${watts}W${limitNote}。依据：${cap.basis}${cap.sourceUrl ? `（${cap.sourceUrl}）` : ''}，覆盖 ${cap.watts}W。${cap.userMeasured ? '实测来自你自己的机器，换用其他 CPU、机箱或环境温度更高时，' : cap.level === 'measured' ? '测试平台与本机机箱风道不同，' : ''}本机持续满载温度${workload.quiet ? '与噪音' : ''}仍需实测确认。` };
   }
   const option = powerLimitOption(cap, cpu);
   evidence.powerLimitOptionW = option;
@@ -384,7 +384,10 @@ export function hardwareDetails(input) {
     if (key === 'm2Links' && !value.every(l => l && ['NVME', 'SATA'].includes(l.protocol) && (l.protocol === 'SATA' || ([1, 2, 3, 4, 5, 6, 7].includes(l.gen) && [1, 2, 4].includes(l.lanes))))) throw new Error('M.2 链路无效');
     if (key === 'radiatorPositions' && !value.every(p => p && typeof p.position === 'string' && Array.isArray(p.sizesMm) && p.sizesMm.every(n => [120, 140, 240, 280, 360, 420].includes(n)))) throw new Error('冷排安装位置数据无效');
     if (key === 'thermalTests') for (const t of value) {
-      if (!source(t) || t.kind !== 'measured') throw new Error('温度测试需要 measured 类型与 HTTPS 来源');
+      if (t?.kind !== 'measured' || !(source(t) || isUserThermalTest(t))) throw new Error('温度测试需要 measured 类型，并有 HTTPS 来源或本机实测记录');
+      // 2.3.0：本机实测没有链接可查，必须写全测试条件才可采用（CPU、插槽、持续功耗、时长、最高温度、温度上限、环境温度）
+      if (isUserThermalTest(t) && (typeof t.cpu !== 'string' || !t.cpu.trim() || typeof t.cpuSocket !== 'string' || !t.cpuSocket.trim() ||
+        !['powerWatts', 'durationMinutes', 'maxTempC', 'tempLimitC', 'ambientC'].every(k => Number.isFinite(t[k]) && t[k] > 0))) throw new Error('本机温度实测需要填写 CPU、插槽、持续功耗、时长、最高温度、温度上限和环境温度');
       for (const [k, v] of Object.entries(t)) if (['powerWatts', 'ambientC', 'maxTempC', 'tempLimitC', 'durationMinutes', 'noiseDbA', 'cpuWatts', 'gpuWatts'].includes(k) && (!Number.isFinite(v) || v < 0 || v > 2000)) throw new Error(`测试数据 ${k} 无效`);
     }
     if (key === 'frontIntake' && !['mesh', 'solid', 'side', 'bottom', 'open'].includes(value)) throw new Error('前面板进风结构无效');

@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { boardCaseStatus, boardFormat, gpuPowerWatts, supportedBoardFormats, sustainedPower, stockCooler } from './hardware-specs.mjs';
 /** 原装散热是否按零售料号逐条确认（stockCoolerRetailSkus 命中所购 SKU）；仅凭“盒装”字样不算确认 */
 const stockCoolerConfirmed = cpu => { const sku = cpu.priceRecord?.sku ?? cpu.mpn; return Boolean(sku && cpu.specs.stockCoolerRetailSkus?.some(id => id.toUpperCase() === String(sku).toUpperCase())); };
-import { capacityCovers, coolingCapacity, VENDOR_RATING_MAX_W } from './thermal-evidence.mjs';
+import { capacityCovers, coolingCapacity, hasThermalSource, VENDOR_RATING_MAX_W } from './thermal-evidence.mjs';
 import { accessoryCost, costBreakdown } from './accessories.mjs';
 import { nandBitsPerCell } from './specs-enrich.mjs';
 const CASE_CHECK_IDS = new Set(['caseAirflow', 'gpuLength', 'gpuHeight', 'gpuThickness', 'gpuSlots', 'gpuCable', 'psuLength', 'psuCable', 'psuFormat', 'coolerHeight', 'radiator', 'radiatorLayout', 'boardFit']);
@@ -882,7 +882,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
   // 2.3.0：目录层面的散热 / 机箱证据覆盖（用于说明阻断项是否是数据缺口）
   const evidenceGaps = (() => {
     const coolers = items.filter(i => i.category === 'COOLER'); const cases = items.filter(i => i.category === 'CASE');
-    const measured = coolers.flatMap(i => (i.specs?.thermalTests ?? []).filter(t => t.kind === 'measured' && t.sourceUrl).map(t => t.powerWatts ?? 0));
+    const measured = coolers.flatMap(i => (i.specs?.thermalTests ?? []).filter(hasThermalSource).map(t => t.powerWatts ?? 0));
     return { coolers: coolers.length, measuredCoolerMaxW: measured.length ? Math.max(...measured) : 0, cases: cases.length,
       casesWithCableData: cases.filter(i => i.specs?.gpuCableClearanceMm != null || i.specs?.maxGpuHeightMm != null).length,
       casesWithSystemTest: cases.filter(i => i.specs?.thermalTests?.some(t => t.kind === 'measured')).length };
@@ -1217,9 +1217,9 @@ function structuralRisks(best, samePool, items, workload) {
   if (ids.includes('cpuCooling')) {
     const w = sustainedPower(best.cpu.specs, best.board.specs, workload);
     const coolers = items.filter(i => i.category === 'COOLER');
-    const covering = coolers.filter(i => (i.specs?.thermalTests ?? []).some(t => t.kind === 'measured' && t.sourceUrl && t.powerWatts >= w));
+    const covering = coolers.filter(i => (i.specs?.thermalTests ?? []).some(t => hasThermalSource(t) && t.powerWatts >= w));
     if (!covering.length) out.push({ check: 'cpuCooling', kind: 'data-gap', cpuWatts: w, coolers: coolers.length, coolersWithCoveringTest: 0,
-      detail: `CPU 持续约 ${w}W：目录 ${coolers.length} 款散热器都没有覆盖该功耗的实测（厂商标称只按 ≤200W 采用），更换散热器无法消除；可按降功耗方案运行，或补充散热器实测资料。` });
+      detail: `CPU 持续约 ${w}W：目录 ${coolers.length} 款散热器都没有覆盖该功耗的实测（厂商标称只按 ≤200W 采用），更换散热器无法消除；可按降功耗方案运行，或在“价格与规格 → 硬件维护”录入散热器的持续负载实测（评测链接或本机实测）。` });
   }
   if (ids.includes('caseAirflow') && best.gpu) {
     const gpuW = gpuPowerWatts(best.gpu.specs) ?? 0;

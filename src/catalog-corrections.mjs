@@ -23,6 +23,9 @@ export function correctHardware(item, overrides = {}) {
   const correction = candidate && revisionMatches(candidate, item) ? candidate : undefined;
   const skipped = candidate && !correction ? [{ id: candidate.id, reason: `修正记录要求硬件版本 ${candidate.requiresRevision.join(' / ')}，目录条目无法确认是同一版本，不合并规格` }] : null;
   let specs = { ...item.specs, ...correction?.specs, ...overrides[item.id]?.specs };
+  // 2.3.0：温度测试是追加的证据，不覆盖目录或修正记录中已有的测试
+  const tests = [item.specs, correction?.specs, overrides[item.id]?.specs].flatMap(s => s?.thermalTests ?? []);
+  if (tests.length) specs.thermalTests = tests;
   if (item.category === 'RAM' && (correction?.specs?.capacityGB || overrides[item.id]?.specs?.capacityGB)) {
     delete specs.capacityConflict;
   }
@@ -60,6 +63,14 @@ export function normalizeSpecOverride(input) {
     try { url = new URL(input.sourceUrl); } catch { throw new Error('修正规格必须带 HTTPS 来源链接，或选择本机实测'); }
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('修正规格必须带 HTTPS 来源链接，或选择本机实测');
     sourceUrl = url.href;
+  }
+  // 温度测试的来源跟随本次修正：本机实测写入方法与日期（不带链接），资料链接写入 sourceUrl
+  if (input.specs.thermalTests != null) {
+    if (!Array.isArray(input.specs.thermalTests) || !input.specs.thermalTests.length || input.specs.thermalTests.length > 8) throw new Error('温度测试需要 1 至 8 项');
+    input = { ...input, specs: { ...input.specs, thermalTests: input.specs.thermalTests.map(t => {
+      const { sourceUrl: _url, source: _source, method: _method, measuredAt: _at, ...rest } = t ?? {};
+      return { ...rest, kind: 'measured', ...(measurement ? { source: 'user-measurement', method: measurement.method, measuredAt: measurement.measuredAt } : { sourceUrl }) };
+    }) } };
   }
   const allowed = new Set([...Object.keys(hardwareDetails(input.specs)), 'formFactor', 'maxBoardFormFactor', 'pcieGen', 'maxGpuLengthMm', 'maxCoolerHeightMm', 'maxRadiatorMm', 'sockets', 'socket', 'memoryType', 'chipset', 'ratedWatts', 'maxPowerWatts', 'm2Slots', 'heightMm', 'lengthMm', 'boardPowerWatts', 'maxMemoryGB', 'speedMTs']);
   for (const key of Object.keys(input.specs)) if (!allowed.has(key)) throw new Error(`不支持修正字段 ${key}`);

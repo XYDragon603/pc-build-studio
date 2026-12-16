@@ -18,6 +18,10 @@ export const ENGINEERING_LIMITS = [
 ];
 
 const https = url => typeof url === 'string' && /^https:\/\//.test(url);
+/** 2.3.0：本机实测（用户在自己机器上的持续负载测试）没有链接，但必须写明测量方法与日期 */
+export const isUserThermalTest = t => t?.source === 'user-measurement' && typeof t.method === 'string' && t.method.length >= 4 && Number.isFinite(Date.parse(t.measuredAt));
+/** 可采用的散热实测来源：HTTPS 资料链接或本机实测记录 */
+export const hasThermalSource = t => Boolean(t) && t.kind === 'measured' && (https(t.sourceUrl) || isUserThermalTest(t));
 
 /** 规范化的散热器证据档案（字段名与 V2.2.2 数据规格一致） */
 export function coolerProfile(specs = {}) {
@@ -32,6 +36,7 @@ export function coolerProfile(specs = {}) {
     sustained_test_duration: t.durationMinutes ?? t.sustained_test_duration ?? null,
     power_limit: t.powerLimitWatts ?? t.power_limit ?? null,
     source_url: t.sourceUrl ?? t.source_url ?? null,
+    user_measurement: isUserThermalTest(t) ? { method: t.method, measuredAt: t.measuredAt } : null,
     evidence_confidence: t.confidence ?? 'medium',
   }));
   return {
@@ -53,14 +58,15 @@ export function coolerProfile(specs = {}) {
 export function coolingCapacity(coolerSpecs, { stock = false, cpu = {}, quiet = false, maxNoiseDbA = 35 } = {}) {
   if (stock) return { watts: 95, level: 'stock', basis: '盒装原装散热器，按该 CPU 默认功耗限制设计', sourceUrl: null, confidence: 'low' };
   const p = coolerProfile(coolerSpecs ?? {});
-  const usable = p.tests.filter(t => https(t.source_url) && t.tested_power_w > 0 && t.sustained_test_duration >= 10 &&
+  const usable = p.tests.filter(t => (https(t.source_url) || t.user_measurement) && t.tested_power_w > 0 && t.sustained_test_duration >= 10 &&
     (t.temperature_limit_c == null || t.cpu_temperature_c == null || t.cpu_temperature_c < t.temperature_limit_c) &&
     (!quiet || (t.noise_dba != null && t.noise_dba <= maxNoiseDbA)));
   if (usable.length) {
     const best = usable.reduce((a, b) => (b.tested_power_w > a.tested_power_w ? b : a));
     const sameSocket = best.tested_socket && cpu.socket && String(best.tested_socket).toUpperCase() === String(cpu.socket).toUpperCase();
-    return { watts: best.tested_power_w, level: 'measured', basis: `实测：${best.tested_cpu ?? '未注明 CPU'}（${best.tested_socket ?? '插槽未注明'}）持续 ${best.tested_power_w}W、${best.sustained_test_duration} 分钟${best.cpu_temperature_c != null ? `、CPU ${best.cpu_temperature_c}°C` : ''}${best.ambient_temperature_c != null ? `（环境 ${best.ambient_temperature_c}°C）` : ''}`,
-      sourceUrl: best.source_url, confidence: sameSocket ? 'high' : 'medium', test: best };
+    const user = best.user_measurement;
+    return { watts: best.tested_power_w, level: 'measured', userMeasured: Boolean(user), basis: `${user ? '本机实测' : '实测'}：${best.tested_cpu ?? '未注明 CPU'}（${best.tested_socket ?? '插槽未注明'}）持续 ${best.tested_power_w}W、${best.sustained_test_duration} 分钟${best.cpu_temperature_c != null ? `、CPU ${best.cpu_temperature_c}°C` : ''}${best.ambient_temperature_c != null ? `（环境 ${best.ambient_temperature_c}°C）` : ''}${user ? `；测量方法：${user.method}；测量日期 ${String(user.measuredAt).slice(0, 10)}` : ''}`,
+      sourceUrl: user ? null : best.source_url, confidence: sameSocket ? 'high' : 'medium', test: best };
   }
   if (p.vendor_rating_w && https(p.vendor_source_url)) {
     const watts = quiet ? Math.floor(p.vendor_rating_w / 1.3) : p.vendor_rating_w;
@@ -79,13 +85,13 @@ export function coolingCapacity(coolerSpecs, { stock = false, cpu = {}, quiet = 
  */
 export function coolingEvidenceBreakdown(coolerSpecs = {}, { stock = false, cpu = {}, quiet = false } = {}) {
   const p = coolerProfile(coolerSpecs ?? {});
-  const tested = p.tests.filter(t => https(t.source_url) && t.tested_power_w > 0);
+  const tested = p.tests.filter(t => (https(t.source_url) || t.user_measurement) && t.tested_power_w > 0);
   const best = tested.reduce((a, b) => (!a || b.tested_power_w > a.tested_power_w ? b : a), null);
   const eng = ENGINEERING_LIMITS.find(l => l.test(p));
   const cap = coolingCapacity(coolerSpecs, { stock, cpu, quiet });
   return {
     vendorRatingW: p.vendor_rating_w && https(p.vendor_source_url) ? p.vendor_rating_w : null,
-    testedPowerW: best?.tested_power_w ?? null, testedCpu: best?.tested_cpu ?? null, testedTempC: best?.cpu_temperature_c ?? null, testedDurationMin: best?.sustained_test_duration ?? null, testedSourceUrl: best?.source_url ?? null,
+    testedPowerW: best?.tested_power_w ?? null, testedCpu: best?.tested_cpu ?? null, testedTempC: best?.cpu_temperature_c ?? null, testedDurationMin: best?.sustained_test_duration ?? null, testedSourceUrl: best?.user_measurement ? null : best?.source_url ?? null, testedByUser: Boolean(best?.user_measurement),
     engineeringLimitW: stock ? 95 : eng?.watts ?? null,
     policyCapW: cap.level === 'vendor_rating' ? Math.min(cap.watts, VENDOR_RATING_MAX_W) : cap.watts,
     level: cap.level,
