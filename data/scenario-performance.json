@@ -4,17 +4,56 @@
     {
       "id": "cb-2024-cs2-1080p-very-high",
       "task": "esports",
-      "title": "Counter-Strike 2 · 1080p 最高",
+      "title": "Counter-Strike 2 · 1080p 最高（2024，8× MSAA）",
       "game": "Counter-Strike 2",
-      "gameAliases": ["CS2"],
+      "gameAliases": [
+        "CS2"
+      ],
       "quality": "最高",
       "resolution": "1920x1080",
-      "conditions": "Very High, 8× MSAA, Ryzen 9 7950X3D, DDR5-6000, Windows 11 23H2",
+      "conditions": "Very High, 8× MSAA, Ryzen 9 7950X3D, DDR5-6000, Windows 11 23H2。Ancient 同一段录像回放，含手雷、烟雾弹和燃烧瓶。低帧为第 1 百分位 FPS。",
       "unit": "fps-average",
       "reference": 100,
       "publishedAt": "2024-04-29",
       "sourceUrl": "https://www.computerbase.de/artikel/gaming/counter-strike-2-benchmark-test.87904/",
-      "results": { "RTX 4090": 395.7, "RTX 4070 TI SUPER": 330.5, "RTX 4070": 234.1, "RTX 4060": 157.4, "RTX 3060 TI": 176.3, "RX 7700 XT": 183.1, "RX 7600": 120.2, "RX 6600": 103.1, "ARC A750": 113.2 }
+      "results": {
+        "RTX 4090": 395.7,
+        "RTX 4070 TI SUPER": 330.5,
+        "RTX 4070": 234.1,
+        "RTX 4060": 157.4,
+        "RTX 3060 TI": 176.3,
+        "RX 7700 XT": 183.1,
+        "RX 7600": 120.2,
+        "RX 6600": 103.1,
+        "ARC A750": 113.2,
+        "RTX 4060 TI 8GB": 176,
+        "RX 6700 XT 12GB": 157.5,
+        "RX 6650 XT 8GB": 127,
+        "RX 7600 XT 16GB": 120.4,
+        "RTX 3050 8GB": 90.4,
+        "GTX 1660 SUPER 6GB": 98.3,
+        "GTX 1650 SUPER 4GB": 74.2,
+        "ARC A380 6GB": 41.9
+      },
+      "p1Fps": {
+        "RTX 4090": 276.6,
+        "RTX 4070 TI SUPER": 221.8,
+        "RTX 4070": 162.6,
+        "RTX 4060": 110.8,
+        "RTX 3060 TI": 125.1,
+        "RX 7700 XT": 131.9,
+        "RX 7600": 88.6,
+        "RX 6600": 69.8,
+        "ARC A750": 80.8,
+        "RTX 4060 TI 8GB": 124.6,
+        "RX 6700 XT 12GB": 106.2,
+        "RX 6650 XT 8GB": 88.2,
+        "RX 7600 XT 16GB": 88.6,
+        "RTX 3050 8GB": 63.4,
+        "GTX 1660 SUPER 6GB": 66.7,
+        "GTX 1650 SUPER 4GB": 50.2,
+        "ARC A380 6GB": 29.1
+      }
     },
     {
       "id": "gn-2025-re4-1440p-raster",
@@ -27,7 +66,21 @@
       "reference": 100,
       "publishedAt": "2025-02-21",
       "sourceUrl": "https://gamersnexus.net/gpus/do-not-buy-nvidia-rtx-5070-ti-gpu-absurdity-benchmarks-review",
-      "results": { "RTX 5090": 348.8, "RTX 4090": 278.2, "RX 7900 XTX": 231.9, "RTX 5080": 223.9, "RTX 4080 SUPER": 203.6, "RTX 5070 TI": 198.7, "RTX 4070 TI SUPER": 173.3, "RTX 4070": 123.8, "RTX 4060": 69.2, "RX 7800 XT": 137.3, "RX 7700 XT": 118.2, "RX 7600": 71.8, "ARC B580": 84.8 }
+      "results": {
+        "RTX 5090": 348.8,
+        "RTX 4090": 278.2,
+        "RX 7900 XTX": 231.9,
+        "RTX 5080": 223.9,
+        "RTX 4080 SUPER": 203.6,
+        "RTX 5070 TI": 198.7,
+        "RTX 4070 TI SUPER": 173.3,
+        "RTX 4070": 123.8,
+        "RTX 4060": 69.2,
+        "RX 7800 XT": 137.3,
+        "RX 7700 XT": 118.2,
+        "RX 7600": 71.8,
+        "ARC B580": 84.8
+      }
     },
     {
       "id": "gn-2025-re4-4k-raster",
@@ -39,7 +92,12 @@
       "unit": "fps-average",
       "publishedAt": "2025-02-21",
       "sourceUrl": "https://gamersnexus.net/gpus/do-not-buy-nvidia-rtx-5070-ti-gpu-absurdity-benchmarks-review",
-      "results": { "RTX 5070 TI": 107, "RTX 5080": 122, "RX 7900 XTX": 126, "RTX 3070 TI": 53 }
+      "results": {
+        "RTX 5070 TI": 107,
+        "RTX 5080": 122,
+        "RX 7900 XTX": 126,
+        "RTX 3070 TI": 53
+      }
     },
     {
       "id": "gn-2025-wukong-4k-rt-upscaled",
@@ -51,7 +109,10 @@
       "unit": "fps-average",
       "publishedAt": "2025-02-21",
       "sourceUrl": "https://gamersnexus.net/gpus/do-not-buy-nvidia-rtx-5070-ti-gpu-absurdity-benchmarks-review",
-      "results": { "RTX 5070 TI": 52, "RTX 5080": 59 }
+      "results": {
+        "RTX 5070 TI": 52,
+        "RTX 5080": 59
+      }
     },
     {
       "id": "puget-2025-premiere-longgop",
@@ -62,7 +123,13 @@
       "reference": 80,
       "publishedAt": "2025-01-23",
       "sourceUrl": "https://www.pugetsystems.com/labs/articles/nvidia-geforce-rtx-5090-content-creation-review/",
-      "results": { "RX 7900 XTX": 101.50, "RTX 5090": 91.20, "RTX 4090": 80.00, "RTX 3090 TI": 74.00, "RTX 2080 TI": 71.80 }
+      "results": {
+        "RX 7900 XTX": 101.5,
+        "RTX 5090": 91.2,
+        "RTX 4090": 80,
+        "RTX 3090 TI": 74,
+        "RTX 2080 TI": 71.8
+      }
     },
     {
       "id": "puget-2025-llamacpp-phi3-generation",
@@ -74,7 +141,17 @@
       "reference": 125,
       "publishedAt": "2025-02-21",
       "sourceUrl": "https://www.pugetsystems.com/labs/articles/nvidia-geforce-rtx-5090-amp-5080-ai-review/",
-      "results": { "RTX 5090": 316, "RTX 4090": 245, "RTX 5080": 232, "RTX 3090 TI": 219, "RTX 3080 TI": 207, "RTX 4080 SUPER": 204, "RTX 4080": 196, "RX 7900 XTX": 171, "RTX 2080 TI": 125 }
+      "results": {
+        "RTX 5090": 316,
+        "RTX 4090": 245,
+        "RTX 5080": 232,
+        "RTX 3090 TI": 219,
+        "RTX 3080 TI": 207,
+        "RTX 4080 SUPER": 204,
+        "RTX 4080": 196,
+        "RX 7900 XTX": 171,
+        "RTX 2080 TI": 125
+      }
     },
     {
       "id": "puget-2025-sdnext-sdxl-batch1",
@@ -87,7 +164,16 @@
       "reference": 10,
       "publishedAt": "2025-02-21",
       "sourceUrl": "https://www.pugetsystems.com/labs/articles/nvidia-geforce-rtx-5090-amp-5080-ai-review/",
-      "results": { "RTX 5080": 19.13, "RTX 4080": 17.14, "RTX 4080 SUPER": 16.89, "RTX 4090": 16.78, "RTX 5090": 16.16, "RTX 3090 TI": 15.29, "RTX 3080 TI": 14.97, "RTX 2080 TI": 2.81 }
+      "results": {
+        "RTX 5080": 19.13,
+        "RTX 4080": 17.14,
+        "RTX 4080 SUPER": 16.89,
+        "RTX 4090": 16.78,
+        "RTX 5090": 16.16,
+        "RTX 3090 TI": 15.29,
+        "RTX 3080 TI": 14.97,
+        "RTX 2080 TI": 2.81
+      }
     },
     {
       "id": "puget-2025-topaz-video-ai-overall",
@@ -98,7 +184,17 @@
       "reference": 400,
       "publishedAt": "2025-02-21",
       "sourceUrl": "https://www.pugetsystems.com/labs/articles/nvidia-geforce-rtx-5090-amp-5080-ai-review/",
-      "results": { "RTX 4090": 833, "RTX 5090": 792, "RTX 4080 SUPER": 705, "RTX 4080": 693, "RTX 5080": 611, "RTX 3090 TI": 611, "RX 7900 XTX": 562, "RTX 3080 TI": 562, "RTX 2080 TI": 370 }
+      "results": {
+        "RTX 4090": 833,
+        "RTX 5090": 792,
+        "RTX 4080 SUPER": 705,
+        "RTX 4080": 693,
+        "RTX 5080": 611,
+        "RTX 3090 TI": 611,
+        "RX 7900 XTX": 562,
+        "RTX 3080 TI": 562,
+        "RTX 2080 TI": 370
+      }
     },
     {
       "id": "puget-2023-sdxl-lora-sdpa-dim64",
@@ -111,14 +207,20 @@
       "reference": 1,
       "publishedAt": "2023-12-20",
       "sourceUrl": "https://www.pugetsystems.com/labs/articles/stable-diffusion-lora-training-consumer-gpu-analysis/",
-      "results": { "RTX 4090 24GB": 1.79, "RTX 3090 24GB": 1.42, "RX 7900 XTX 24GB": 1.28 }
+      "results": {
+        "RTX 4090 24GB": 1.79,
+        "RTX 3090 24GB": 1.42,
+        "RX 7900 XTX 24GB": 1.28
+      }
     },
     {
       "id": "tpu-2025-03-cs2-1080p-highest",
       "task": "esports",
       "title": "Counter-Strike 2 · 1080p 最高（TPU 2025-03，中高端卡）",
       "game": "Counter-Strike 2",
-      "gameAliases": ["CS2"],
+      "gameAliases": [
+        "CS2"
+      ],
       "quality": "最高",
       "resolution": "1920x1080",
       "conditions": "TechPowerUp Test System GPU 2025.1: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -150,7 +252,9 @@
       "task": "esports",
       "title": "Counter-Strike 2 · 1080p 最高（TPU 2025-06，中端 / 入门卡）",
       "game": "Counter-Strike 2",
-      "gameAliases": ["CS2"],
+      "gameAliases": [
+        "CS2"
+      ],
       "quality": "最高",
       "resolution": "1920x1080",
       "conditions": "TechPowerUp Test System GPU 2025.2: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -186,7 +290,10 @@
       "task": "aaa1080p",
       "title": "Cyberpunk 2077 · 1080p 最高（TPU 2025-03，中高端卡）",
       "game": "Cyberpunk 2077",
-      "gameAliases": ["2077", "赛博朋克 2077"],
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
       "quality": "最高",
       "resolution": "1920x1080",
       "conditions": "TechPowerUp Test System GPU 2025.1: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -218,7 +325,10 @@
       "task": "aaa1080p",
       "title": "Cyberpunk 2077 · 1080p 最高（TPU 2025-06，中端 / 入门卡）",
       "game": "Cyberpunk 2077",
-      "gameAliases": ["2077", "赛博朋克 2077"],
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
       "quality": "最高",
       "resolution": "1920x1080",
       "conditions": "TechPowerUp Test System GPU 2025.2: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -254,7 +364,10 @@
       "task": "raster",
       "title": "Cyberpunk 2077 · 1440p 最高（TPU 2025-03，中高端卡）",
       "game": "Cyberpunk 2077",
-      "gameAliases": ["2077", "赛博朋克 2077"],
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
       "quality": "最高",
       "resolution": "2560x1440",
       "conditions": "TechPowerUp Test System GPU 2025.1: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -286,7 +399,10 @@
       "task": "raster",
       "title": "Cyberpunk 2077 · 1440p 最高（TPU 2025-06，中端 / 入门卡）",
       "game": "Cyberpunk 2077",
-      "gameAliases": ["2077", "赛博朋克 2077"],
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
       "quality": "最高",
       "resolution": "2560x1440",
       "conditions": "TechPowerUp Test System GPU 2025.2: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -322,7 +438,9 @@
       "task": "highRefresh2k",
       "title": "Counter-Strike 2 · 1440p 最高（TPU 2025-03，中高端卡）",
       "game": "Counter-Strike 2",
-      "gameAliases": ["CS2"],
+      "gameAliases": [
+        "CS2"
+      ],
       "quality": "最高",
       "resolution": "2560x1440",
       "conditions": "TechPowerUp Test System GPU 2025.1: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -354,7 +472,9 @@
       "task": "highRefresh2k",
       "title": "Counter-Strike 2 · 1440p 最高（TPU 2025-06，中端 / 入门卡）",
       "game": "Counter-Strike 2",
-      "gameAliases": ["CS2"],
+      "gameAliases": [
+        "CS2"
+      ],
       "quality": "最高",
       "resolution": "2560x1440",
       "conditions": "TechPowerUp Test System GPU 2025.2: Ryzen 7 9800X3D, DDR5-6200 CL28, ReBAR on, Windows 11 24H2, highest in-game preset, native resolution (no DLSS/FSR), ray tracing off, custom test scene, reference-clock cards; factory-OC review card excluded",
@@ -474,6 +594,761 @@
         "ARC B580": 7385,
         "RTX 4060 TI 16GB": 7361,
         "RTX 4060": 7018
+      }
+    },
+    {
+      "id": "cb-2026-cp2077-1440p-raster-quality",
+      "task": "raster",
+      "title": "赛博朋克 2077 · 1440p Ultra 光栅 · DLSS/FSR 质量（ComputerBase 2026）",
+      "game": "Cyberpunk 2077",
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
+      "quality": "Ultra 光栅 · DLSS/FSR 质量",
+      "resolution": "2560x1440",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启；Ultra，关闭光追，GeForce DLSS 4.0 / Radeon RX 9000 FSR 4.1、RX 7000 FSR 3.1 质量模式，关闭帧生成。按评测芯片和显存匹配，未确认 RX 9070 XT 为参考频率。",
+      "unit": "fps-average",
+      "reference": 120,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-5",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 202.6,
+        "RTX 4090 24GB": 149.3,
+        "RTX 5080 16GB": 143.1,
+        "RTX 5070 TI 16GB": 124.6,
+        "RX 9070 XT 16GB": 120.4,
+        "RX 9070 16GB": 109.4,
+        "RTX 5070 12GB": 108.5,
+        "RTX 5060 TI 16GB": 77,
+        "RX 9060 XT 16GB": 72.3,
+        "RTX 4060 8GB": 47.2,
+        "RX 7600 8GB": 55.3,
+        "RTX 4070 12GB": 78,
+        "RX 7800 XT 16GB": 94.9,
+        "RX 9070 GRE 12GB": 94.3
+      }
+    },
+    {
+      "id": "cb-2026-cp2077-4k-raster-quality",
+      "task": "raster4k",
+      "title": "赛博朋克 2077 · 4K Ultra 光栅 · DLSS/FSR 质量（ComputerBase 2026）",
+      "game": "Cyberpunk 2077",
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
+      "quality": "Ultra 光栅 · DLSS/FSR 质量",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启；Ultra，关闭光追，GeForce DLSS 4.0 / Radeon FSR 4.1 质量模式，关闭帧生成。按评测芯片和显存匹配，未确认 RX 9070 XT 为参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-5",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 113.3,
+        "RTX 4090 24GB": 81.9,
+        "RTX 5080 16GB": 76.4,
+        "RTX 5070 TI 16GB": 63.3,
+        "RX 9070 XT 16GB": 63.9,
+        "RX 9070 16GB": 57.5,
+        "RTX 5070 12GB": 53.3
+      }
+    },
+    {
+      "id": "cb-2026-cp2077-4k-rt-quality",
+      "task": "rayTracing",
+      "title": "赛博朋克 2077 · 4K RT Ultra · DLSS/FSR 质量（ComputerBase 2026）",
+      "game": "Cyberpunk 2077",
+      "gameAliases": [
+        "2077",
+        "赛博朋克 2077"
+      ],
+      "quality": "RT Ultra · DLSS/FSR 质量",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启；光追 Ultra，GeForce DLSS 4.0 / Radeon FSR 4.1 质量模式，关闭帧生成。按评测芯片和显存匹配，未确认 RX 9070 XT 为参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-5",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 89,
+        "RTX 4090 24GB": 69.1,
+        "RTX 5080 16GB": 55.1,
+        "RTX 5070 TI 16GB": 47.5,
+        "RX 9070 XT 16GB": 39.2,
+        "RX 9070 16GB": 33.4,
+        "RTX 5070 12GB": 35.6
+      }
+    },
+    {
+      "id": "cb-2026-bf6-1440p-native",
+      "task": "raster",
+      "title": "战地 6 · 1440p 原生（ComputerBase 2026）",
+      "game": "Battlefield 6",
+      "gameAliases": [
+        "BF6",
+        "战地 6"
+      ],
+      "quality": "Hemmungslos · DLSS/FSR Native",
+      "resolution": "2560x1440",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启；Hemmungslos 预设，GeForce DLSS 4.0 / Radeon RX 9000 FSR 4.1、RX 7000 FSR 3.1 Native 原生模式，关闭帧生成。按评测芯片和显存匹配，未确认 RX 9070 XT 为参考频率。",
+      "unit": "fps-average",
+      "reference": 120,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-4",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 145.6,
+        "RTX 4090 24GB": 122.6,
+        "RTX 5080 16GB": 100.2,
+        "RTX 5070 TI 16GB": 89.7,
+        "RX 9070 XT 16GB": 87.7,
+        "RX 9070 16GB": 79.1,
+        "RTX 5070 12GB": 72.4,
+        "RTX 5060 TI 16GB": 51.5,
+        "RX 9060 XT 16GB": 47.4,
+        "RTX 4060 8GB": 34.8,
+        "RX 7600 8GB": 32.9,
+        "RTX 4070 12GB": 57.2,
+        "RX 7800 XT 16GB": 59.2,
+        "RX 9070 GRE 12GB": 63.2
+      }
+    },
+    {
+      "id": "cb-2026-bf6-4k-native",
+      "task": "native4k",
+      "title": "战地 6 · 4K 原生（ComputerBase 2026）",
+      "game": "Battlefield 6",
+      "gameAliases": [
+        "BF6",
+        "战地 6"
+      ],
+      "quality": "Hemmungslos · DLSS/FSR Native",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启；Hemmungslos 预设，GeForce DLSS 4.0 / Radeon FSR 4.1 Native 原生模式，关闭帧生成。按评测芯片和显存匹配，未确认 RX 9070 XT 为参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-4",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 93.4,
+        "RTX 4090 24GB": 74.2,
+        "RTX 5080 16GB": 60.9,
+        "RTX 5070 TI 16GB": 52.8,
+        "RX 9070 XT 16GB": 51,
+        "RX 9070 16GB": 46.8,
+        "RTX 5070 12GB": 41
+      }
+    },
+    {
+      "id": "cb-2026-arc-1440p-native",
+      "task": "raster",
+      "title": "ARC Raiders · 1440p 原生（ComputerBase 2026）",
+      "game": "ARC Raiders",
+      "gameAliases": [
+        "ARC Raiders",
+        "arc"
+      ],
+      "quality": "Epic 光栅 · DLSS/FSR Native",
+      "resolution": "2560x1440",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Epic 光栅 · DLSS/FSR Native，GeForce DLSS 4.0 / Radeon RX 9000 FSR 4.1、RX 7000 FSR 3.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 120,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-3",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 194.8,
+        "RTX 4090 24GB": 167.6,
+        "RTX 5080 16GB": 145.4,
+        "RTX 5070 TI 16GB": 125.6,
+        "RX 9070 XT 16GB": 107.8,
+        "RX 9070 16GB": 100.1,
+        "RTX 5070 12GB": 107.3,
+        "RTX 5060 TI 16GB": 75.7,
+        "RX 9060 XT 16GB": 62.5,
+        "RTX 4060 8GB": 52.5,
+        "RX 7600 8GB": 44.7,
+        "RTX 4070 12GB": 84,
+        "RX 7800 XT 16GB": 76.1,
+        "RX 9070 GRE 12GB": 82.7
+      }
+    },
+    {
+      "id": "cb-2026-arc-4k-native",
+      "task": "native4k",
+      "title": "ARC Raiders · 4K 原生（ComputerBase 2026）",
+      "game": "ARC Raiders",
+      "gameAliases": [
+        "ARC Raiders",
+        "arc"
+      ],
+      "quality": "Epic 光栅 · DLSS/FSR Native",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Epic 光栅 · DLSS/FSR Native，GeForce DLSS 4.0 / Radeon FSR 4.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-3",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 126.7,
+        "RTX 4090 24GB": 102.8,
+        "RTX 5080 16GB": 84.9,
+        "RTX 5070 TI 16GB": 73.1,
+        "RX 9070 XT 16GB": 59.9,
+        "RX 9070 16GB": 55.7,
+        "RTX 5070 12GB": 57.3
+      }
+    },
+    {
+      "id": "cb-2026-arc-4k-rt-native",
+      "task": "rayTracing",
+      "title": "ARC Raiders · 4K 原生光追（ComputerBase 2026）",
+      "game": "ARC Raiders",
+      "gameAliases": [
+        "ARC Raiders",
+        "arc"
+      ],
+      "quality": "Epic 动态光追 Epic · DLSS/FSR Native",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Epic 动态光追 Epic · DLSS/FSR Native，GeForce DLSS 4.0 / Radeon FSR 4.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-3",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 113.5,
+        "RTX 4090 24GB": 92,
+        "RTX 5080 16GB": 77.6,
+        "RTX 5070 TI 16GB": 66.1,
+        "RX 9070 XT 16GB": 50.8,
+        "RX 9070 16GB": 47.1,
+        "RTX 5070 12GB": 51.9
+      }
+    },
+    {
+      "id": "cb-2026-bl4-1440p-quality",
+      "task": "raster",
+      "title": "无主之地 4 · 1440p 超分质量（ComputerBase 2026）",
+      "game": "Borderlands 4",
+      "gameAliases": [
+        "无主之地 4",
+        "bl4"
+      ],
+      "quality": "Badass · DLSS/FSR Quality",
+      "resolution": "2560x1440",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Badass · DLSS/FSR Quality，GeForce DLSS 4.0 / Radeon RX 9000 FSR 4.1、RX 7000 FSR 3.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 120,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-4",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 115.2,
+        "RTX 4090 24GB": 105.1,
+        "RTX 5080 16GB": 85.6,
+        "RTX 5070 TI 16GB": 79.5,
+        "RX 9070 XT 16GB": 82.3,
+        "RX 9070 16GB": 77.3,
+        "RTX 5070 12GB": 66.4,
+        "RTX 5060 TI 16GB": 50.3,
+        "RX 9060 XT 16GB": 51.9,
+        "RTX 4060 8GB": 37.5,
+        "RX 7600 8GB": 18.7,
+        "RTX 4070 12GB": 59.8,
+        "RX 7800 XT 16GB": 58.2,
+        "RX 9070 GRE 12GB": 62.4
+      }
+    },
+    {
+      "id": "cb-2026-bl4-4k-quality",
+      "task": "raster4k",
+      "title": "无主之地 4 · 4K 超分质量（ComputerBase 2026）",
+      "game": "Borderlands 4",
+      "gameAliases": [
+        "无主之地 4",
+        "bl4"
+      ],
+      "quality": "Badass · DLSS/FSR Quality",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Badass · DLSS/FSR Quality，GeForce DLSS 4.0 / Radeon FSR 4.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-4",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 84.1,
+        "RTX 4090 24GB": 73.3,
+        "RTX 5080 16GB": 55.2,
+        "RTX 5070 TI 16GB": 50.2,
+        "RX 9070 XT 16GB": 53.7,
+        "RX 9070 16GB": 44.8,
+        "RTX 5070 12GB": 39.7
+      }
+    },
+    {
+      "id": "cb-2026-kcd2-1440p-native",
+      "task": "raster",
+      "title": "天国：拯救 2 · 1440p 原生（ComputerBase 2026）",
+      "game": "Kingdom Come: Deliverance 2",
+      "gameAliases": [
+        "天国：拯救 2",
+        "kcd2"
+      ],
+      "quality": "Ultra · DLSS/FSR Native",
+      "resolution": "2560x1440",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Ultra · DLSS/FSR Native，GeForce DLSS 4.0 / Radeon RX 9000 FSR 4.1、RX 7000 FSR 3.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 120,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-6",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 134.9,
+        "RTX 4090 24GB": 104.7,
+        "RTX 5080 16GB": 95.7,
+        "RTX 5070 TI 16GB": 82.4,
+        "RX 9070 XT 16GB": 71.1,
+        "RX 9070 16GB": 63.8,
+        "RTX 5070 12GB": 68.9,
+        "RTX 5060 TI 16GB": 47.8,
+        "RX 9060 XT 16GB": 42.1,
+        "RTX 4060 8GB": 31.3,
+        "RX 7600 8GB": 28.5,
+        "RTX 4070 12GB": 50.3,
+        "RX 7800 XT 16GB": 46.2,
+        "RX 9070 GRE 12GB": 55
+      }
+    },
+    {
+      "id": "cb-2026-kcd2-4k-native",
+      "task": "native4k",
+      "title": "天国：拯救 2 · 4K 原生（ComputerBase 2026）",
+      "game": "Kingdom Come: Deliverance 2",
+      "gameAliases": [
+        "天国：拯救 2",
+        "kcd2"
+      ],
+      "quality": "Ultra · DLSS/FSR Native",
+      "resolution": "3840x2160",
+      "conditions": "Ryzen 7 9800X3D、48GB DDR5-6000、Windows 11 25H2、ReBAR 开启，Ultra · DLSS/FSR Native，GeForce DLSS 4.0 / Radeon FSR 4.1，关闭帧生成。按芯片和显存匹配，未确认 RX 9070 XT 参考频率。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2026-05-06",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/seite-6",
+      "methodologyUrl": "https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-amd-radeon-benchmark-test-2026.97097/",
+      "results": {
+        "RTX 5090 32GB": 88,
+        "RTX 4090 24GB": 64.2,
+        "RTX 5080 16GB": 56.7,
+        "RTX 5070 TI 16GB": 47.7,
+        "RX 9070 XT 16GB": 42.9,
+        "RX 9070 16GB": 38.7,
+        "RTX 5070 12GB": 39.3
+      }
+    },
+    {
+      "id": "cb-2024-pubg-1080p-ultra",
+      "title": "绝地求生 PUBG · 1080p 最高（2024）",
+      "game": "PUBG: Battlegrounds",
+      "gameAliases": [
+        "PUBG",
+        "绝地求生"
+      ],
+      "task": "esports",
+      "resolution": "1920x1080",
+      "quality": "最高",
+      "conditions": "ComputerBase，Ryzen 9 7950X3D、48GB DDR5-6000、Windows 11 23H2，DX11 Enhanced，Ultra，2024 年评测版本。 艾伦格日照充足时步行 20 秒，原生分辨率，TAA。低帧为第 1 百分位 FPS。",
+      "unit": "fps-average",
+      "reference": 144,
+      "publishedAt": "2024-04-23",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/pubg-battlegrounds-benchmark-test.87841/",
+      "results": {
+        "RTX 4060 TI 8GB": 189.3,
+        "RTX 3060 TI 8GB": 177.8,
+        "RX 6700 XT 12GB": 161.1,
+        "RX 6650 XT 8GB": 151.1,
+        "RX 7600 XT 16GB": 150.2,
+        "RTX 4060 8GB": 149.7,
+        "RX 7600 8GB": 147.5,
+        "ARC A750 8GB": 134.4,
+        "RX 6600 8GB": 118.5,
+        "RTX 3050 8GB": 93.3,
+        "GTX 1660 SUPER 6GB": 89.9,
+        "GTX 1650 SUPER 4GB": 71.8,
+        "ARC A380 6GB": 52.3,
+        "RTX 4090 24GB": 390.1,
+        "RTX 4080 SUPER 16GB": 379,
+        "RTX 4070 TI SUPER 16GB": 345.1,
+        "RX 7900 XTX 24GB": 280,
+        "RTX 4070 SUPER 12GB": 278.9,
+        "RX 7900 XT 20GB": 256.9,
+        "RTX 4070 12GB": 228.5,
+        "RX 7800 XT 16GB": 210.5,
+        "RX 7700 XT 12GB": 194.7
+      },
+      "p1Fps": {
+        "RTX 4060 TI 8GB": 144.1,
+        "RTX 3060 TI 8GB": 133.7,
+        "RX 6700 XT 12GB": 131.1,
+        "RX 6650 XT 8GB": 127.7,
+        "RX 7600 XT 16GB": 123.7,
+        "RTX 4060 8GB": 108.7,
+        "RX 7600 8GB": 120.1,
+        "ARC A750 8GB": 100.4,
+        "RX 6600 8GB": 103,
+        "RTX 3050 8GB": 76,
+        "GTX 1660 SUPER 6GB": 72.5,
+        "GTX 1650 SUPER 4GB": 58.7,
+        "ARC A380 6GB": 46.9,
+        "RTX 4090 24GB": 298.2,
+        "RTX 4080 SUPER 16GB": 258.9,
+        "RTX 4070 TI SUPER 16GB": 228.8,
+        "RX 7900 XTX 24GB": 180,
+        "RTX 4070 SUPER 12GB": 178.6,
+        "RX 7900 XT 20GB": 171.1,
+        "RTX 4070 12GB": 152.1,
+        "RX 7800 XT 16GB": 161.1,
+        "RX 7700 XT 12GB": 154.3
+      }
+    },
+    {
+      "id": "cb-2024-pubg-1440p-ultra",
+      "title": "绝地求生 PUBG · 1440p 最高（2024）",
+      "game": "PUBG: Battlegrounds",
+      "gameAliases": [
+        "PUBG",
+        "绝地求生"
+      ],
+      "task": "highRefresh2k",
+      "resolution": "2560x1440",
+      "quality": "最高",
+      "conditions": "ComputerBase，Ryzen 9 7950X3D、48GB DDR5-6000、Windows 11 23H2，DX11 Enhanced，Ultra，2024 年评测版本。 艾伦格日照充足时步行 20 秒，原生分辨率，TAA。低帧为第 1 百分位 FPS。",
+      "unit": "fps-average",
+      "reference": 144,
+      "publishedAt": "2024-04-23",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/pubg-battlegrounds-benchmark-test.87841/",
+      "results": {
+        "RTX 4060 TI 8GB": 127.5,
+        "RTX 3060 TI 8GB": 123.5,
+        "RX 6700 XT 12GB": 119.5,
+        "RX 6650 XT 8GB": 102.2,
+        "RX 7600 XT 16GB": 102.3,
+        "RTX 4060 8GB": 101.8,
+        "RX 7600 8GB": 100.2,
+        "ARC A750 8GB": 100.8,
+        "RX 6600 8GB": 78.9,
+        "RTX 3050 8GB": 63.7,
+        "RTX 4090 24GB": 360.4,
+        "RTX 4080 SUPER 16GB": 278.1,
+        "RTX 4070 TI SUPER 16GB": 241,
+        "RX 7900 XTX 24GB": 227.3,
+        "RTX 4070 SUPER 12GB": 199.1,
+        "RX 7900 XT 20GB": 199.4,
+        "RTX 4070 12GB": 164.1,
+        "RX 7800 XT 16GB": 156.1,
+        "RX 7700 XT 12GB": 140.3
+      },
+      "p1Fps": {
+        "RTX 4060 TI 8GB": 98.9,
+        "RTX 3060 TI 8GB": 95.5,
+        "RX 6700 XT 12GB": 105.7,
+        "RX 6650 XT 8GB": 92.9,
+        "RX 7600 XT 16GB": 94,
+        "RTX 4060 8GB": 81.6,
+        "RX 7600 8GB": 91.2,
+        "ARC A750 8GB": 85.3,
+        "RX 6600 8GB": 72.2,
+        "RTX 3050 8GB": 55.5,
+        "RTX 4090 24GB": 257.2,
+        "RTX 4080 SUPER 16GB": 198.4,
+        "RTX 4070 TI SUPER 16GB": 176,
+        "RX 7900 XTX 24GB": 174.8,
+        "RTX 4070 SUPER 12GB": 145,
+        "RX 7900 XT 20GB": 157.7,
+        "RTX 4070 12GB": 118.7,
+        "RX 7800 XT 16GB": 131.5,
+        "RX 7700 XT 12GB": 124.2
+      }
+    },
+    {
+      "id": "cb-2024-pubg-1080p-medium",
+      "title": "绝地求生 PUBG · 1080p 中等（2024）",
+      "game": "PUBG: Battlegrounds",
+      "gameAliases": [
+        "PUBG",
+        "绝地求生"
+      ],
+      "task": "esports",
+      "resolution": "1920x1080",
+      "quality": "中等",
+      "conditions": "ComputerBase，Ryzen 9 7950X3D、48GB DDR5-6000、Windows 11 23H2，DX11 Enhanced，Medium，2024 年评测版本。 艾伦格日照充足时步行 20 秒，原生分辨率，TAA。低帧为第 1 百分位 FPS。",
+      "unit": "fps-average",
+      "reference": 144,
+      "publishedAt": "2024-04-23",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/pubg-battlegrounds-benchmark-test.87841/",
+      "results": {
+        "RX 6650 XT 8GB": 219,
+        "RX 7600 XT 16GB": 223.2,
+        "RTX 4060 8GB": 231.2,
+        "RX 7600 8GB": 218.5,
+        "ARC A750 8GB": 191.7,
+        "RX 6600 8GB": 180.6,
+        "RTX 3050 8GB": 148.6,
+        "GTX 1660 SUPER 6GB": 142.6,
+        "GTX 1650 SUPER 4GB": 114.5,
+        "ARC A380 6GB": 80.3
+      },
+      "p1Fps": {
+        "RX 6650 XT 8GB": 184.2,
+        "RX 7600 XT 16GB": 184.9,
+        "RTX 4060 8GB": 166.2,
+        "RX 7600 8GB": 178.4,
+        "ARC A750 8GB": 134.2,
+        "RX 6600 8GB": 156.5,
+        "RTX 3050 8GB": 112.5,
+        "GTX 1660 SUPER 6GB": 107.6,
+        "GTX 1650 SUPER 4GB": 91.6,
+        "ARC A380 6GB": 74.7
+      }
+    },
+    {
+      "id": "cb-2020-lol-1080p",
+      "historical": true,
+      "title": "英雄联盟 · 1080p（2020 历史测试）",
+      "game": "League of Legends",
+      "gameAliases": [
+        "LOL",
+        "英雄联盟"
+      ],
+      "task": "esports",
+      "resolution": "1920x1080",
+      "quality": "评测回放",
+      "conditions": "Ryzen 7 3700X、16GB DDR4-3200、Windows 10 1909，比赛回放，原文未明确画质，多卡受 CPU 限制。2020 海外版本，不能预测当前国服帧率。",
+      "unit": "fps-average",
+      "reference": 144,
+      "publishedAt": "2020-04-08",
+      "sourceUrl": "https://www.computerbase.de/artikel/grafikkarten/multiplayer-games-gpu-benchmarks-2020.71589/",
+      "results": {
+        "RTX 2080 TI 11GB": 211,
+        "RTX 2080 SUPER 8GB": 211,
+        "RTX 2070 SUPER 8GB": 211,
+        "RTX 2060 SUPER 8GB": 211,
+        "RTX 2060 6GB": 211,
+        "GTX 1660 SUPER 6GB": 211,
+        "GTX 1650 SUPER 4GB": 211,
+        "GTX 1080 TI 11GB": 211,
+        "GTX 1080 8GB": 211,
+        "GTX 1070 8GB": 211,
+        "RX 5700 XT 8GB": 206.9,
+        "GTX 1050 TI 4GB": 210,
+        "GTX 1650 4GB": 211
+      }
+    },
+    {
+      "id": "cb-2020-valorant-1440p",
+      "historical": true,
+      "title": "无畏契约 · 1440p 最高（2020 历史测试）",
+      "game": "Valorant",
+      "gameAliases": [
+        "无畏契约",
+        "瓦罗兰特"
+      ],
+      "task": "highRefresh2k",
+      "resolution": "2560x1440",
+      "quality": "最高",
+      "conditions": "Ryzen 9 3900X、32GB DDR4-3200、Windows 10 1909，Ascent 25 秒，最高画质、4×MSAA。2020 海外版本，不能预测当前国服帧率。",
+      "unit": "fps-average",
+      "reference": 144,
+      "publishedAt": "2020-06-04",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/valorant-benchmark-test.72352/seite-2",
+      "results": {
+        "RTX 2080 TI 11GB": 427.7,
+        "RTX 2080 SUPER 8GB": 376.6,
+        "RTX 2070 SUPER 8GB": 350.7,
+        "RTX 2060 SUPER 8GB": 309.5,
+        "RTX 2060 6GB": 267.1,
+        "GTX 1660 SUPER 6GB": 212.4,
+        "GTX 1650 SUPER 4GB": 163,
+        "GTX 1080 TI 11GB": 376,
+        "GTX 1080 8GB": 299.3,
+        "GTX 1070 8GB": 246,
+        "RX 5700 XT 8GB": 337
+      }
+    },
+    {
+      "id": "cb-2024-pubg-4k-ultra",
+      "title": "绝地求生 PUBG · 4K 超高（2024）",
+      "game": "PUBG: Battlegrounds",
+      "gameAliases": [
+        "PUBG",
+        "绝地求生"
+      ],
+      "task": "native4k",
+      "resolution": "3840x2160",
+      "quality": "最高",
+      "conditions": "ComputerBase，Ryzen 9 7950X3D、48GB DDR5-6000、Windows 11 23H2，DX11 Enhanced，Ultra，2024 年评测版本。 艾伦格日照充足时步行 20 秒，原生分辨率，TAA。低帧为第 1 百分位 FPS。",
+      "unit": "fps-average",
+      "reference": 60,
+      "publishedAt": "2024-04-23",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/pubg-battlegrounds-benchmark-test.87841/",
+      "results": {
+        "RTX 4060 TI 8GB": 64.1,
+        "RTX 3060 TI 8GB": 65.9,
+        "RX 6700 XT 12GB": 64,
+        "RX 6650 XT 8GB": 51.3,
+        "RX 7600 XT 16GB": 51.5,
+        "RTX 4060 8GB": 53.3,
+        "RX 7600 8GB": 50.9,
+        "ARC A750 8GB": 55.2,
+        "RTX 4090 24GB": 211.8,
+        "RTX 4080 SUPER 16GB": 152.7,
+        "RTX 4070 TI SUPER 16GB": 129.3,
+        "RX 7900 XTX 24GB": 137.1,
+        "RTX 4070 SUPER 12GB": 105.3,
+        "RX 7900 XT 20GB": 113.7,
+        "RTX 4070 12GB": 87.7,
+        "RX 7800 XT 16GB": 85.2,
+        "RX 7700 XT 12GB": 73.1
+      },
+      "p1Fps": {
+        "RTX 4060 TI 8GB": 56.1,
+        "RTX 3060 TI 8GB": 57.5,
+        "RX 6700 XT 12GB": 59.5,
+        "RX 6650 XT 8GB": 47.9,
+        "RX 7600 XT 16GB": 47.4,
+        "RTX 4060 8GB": 46.1,
+        "RX 7600 8GB": 46.9,
+        "ARC A750 8GB": 51.2,
+        "RTX 4090 24GB": 159.3,
+        "RTX 4080 SUPER 16GB": 112.8,
+        "RTX 4070 TI SUPER 16GB": 98.9,
+        "RX 7900 XTX 24GB": 120,
+        "RTX 4070 SUPER 12GB": 82.1,
+        "RX 7900 XT 20GB": 102.4,
+        "RTX 4070 12GB": 65,
+        "RX 7800 XT 16GB": 75.6,
+        "RX 7700 XT 12GB": 68.7
+      }
+    },
+    {
+      "id": "cb-2024-cs2-1440p-very-high",
+      "task": "highRefresh2k",
+      "title": "Counter-Strike 2 · 2K 最高（2024，8× MSAA）",
+      "game": "Counter-Strike 2",
+      "gameAliases": [
+        "CS2"
+      ],
+      "quality": "最高",
+      "resolution": "2560x1440",
+      "conditions": "Very High, 8× MSAA, Ryzen 9 7950X3D, DDR5-6000, Windows 11 23H2。Ancient 同一段录像回放，含手雷、烟雾弹和燃烧瓶。低帧为第 1 百分位 FPS。",
+      "unit": "fps-average",
+      "reference": 100,
+      "publishedAt": "2024-04-29",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/counter-strike-2-benchmark-test.87904/",
+      "results": {
+        "RTX 4060 TI 8GB": 118.4,
+        "RTX 3060 TI 8GB": 121.1,
+        "RX 6700 XT 12GB": 105.5,
+        "RX 6650 XT 8GB": 81.7,
+        "RX 7600 XT 16GB": 77.5,
+        "RTX 4060 8GB": 104.6,
+        "RX 7600 8GB": 77,
+        "ARC A750 8GB": 80.1,
+        "RX 6600 8GB": 66.9,
+        "RTX 3050 8GB": 60.4,
+        "RTX 4090 24GB": 350.6,
+        "RTX 4080 SUPER 16GB": 258.8,
+        "RTX 4070 TI SUPER 16GB": 222.5,
+        "RX 7900 XTX 24GB": 243.8,
+        "RTX 4070 SUPER 12GB": 187.1,
+        "RX 7900 XT 20GB": 199.7,
+        "RTX 4070 12GB": 157.4,
+        "RX 7800 XT 16GB": 149.5,
+        "RX 7700 XT 12GB": 114.9
+      },
+      "p1Fps": {
+        "RTX 4060 TI 8GB": 78.3,
+        "RTX 3060 TI 8GB": 78.6,
+        "RX 6700 XT 12GB": 70,
+        "RX 6650 XT 8GB": 57,
+        "RX 7600 XT 16GB": 58.5,
+        "RTX 4060 8GB": 66.9,
+        "RX 7600 8GB": 57.8,
+        "ARC A750 8GB": 56.3,
+        "RX 6600 8GB": 46.4,
+        "RTX 3050 8GB": 42.4,
+        "RTX 4090 24GB": 210.7,
+        "RTX 4080 SUPER 16GB": 169.9,
+        "RTX 4070 TI SUPER 16GB": 156.2,
+        "RX 7900 XTX 24GB": 176.2,
+        "RTX 4070 SUPER 12GB": 130.9,
+        "RX 7900 XT 20GB": 144.7,
+        "RTX 4070 12GB": 114.3,
+        "RX 7800 XT 16GB": 112.5,
+        "RX 7700 XT 12GB": 86.4
+      }
+    },
+    {
+      "id": "cb-2024-cs2-4k-very-high",
+      "task": "native4k",
+      "title": "Counter-Strike 2 · 4K 最高（2024，4× MSAA）",
+      "game": "Counter-Strike 2",
+      "gameAliases": [
+        "CS2"
+      ],
+      "quality": "最高",
+      "resolution": "3840x2160",
+      "conditions": "Very High, 4× MSAA, Ryzen 9 7950X3D, DDR5-6000, Windows 11 23H2。Ancient 同一段录像回放，含手雷、烟雾弹和燃烧瓶。低帧为第 1 百分位 FPS。",
+      "unit": "fps-average",
+      "reference": 100,
+      "publishedAt": "2024-04-29",
+      "sourceUrl": "https://www.computerbase.de/artikel/gaming/counter-strike-2-benchmark-test.87904/",
+      "results": {
+        "RTX 4060 TI 8GB": 76.6,
+        "RTX 3060 TI 8GB": 76.6,
+        "RX 6700 XT 12GB": 66.7,
+        "RX 6650 XT 8GB": 51,
+        "RX 7600 XT 16GB": 53.1,
+        "RTX 4060 8GB": 65.9,
+        "RX 7600 8GB": 52.7,
+        "ARC A750 8GB": 51,
+        "RTX 4090 24GB": 239.1,
+        "RTX 4080 SUPER 16GB": 171,
+        "RTX 4070 TI SUPER 16GB": 147.2,
+        "RX 7900 XTX 24GB": 161.3,
+        "RTX 4070 SUPER 12GB": 121.2,
+        "RX 7900 XT 20GB": 131.4,
+        "RTX 4070 12GB": 104,
+        "RX 7800 XT 16GB": 100.1,
+        "RX 7700 XT 12GB": 77.5
+      },
+      "p1Fps": {
+        "RTX 4060 TI 8GB": 49.3,
+        "RTX 3060 TI 8GB": 48.8,
+        "RX 6700 XT 12GB": 38.2,
+        "RX 6650 XT 8GB": 36.1,
+        "RX 7600 XT 16GB": 37.6,
+        "RTX 4060 8GB": 45,
+        "RX 7600 8GB": 37.2,
+        "ARC A750 8GB": 37,
+        "RTX 4090 24GB": 144.8,
+        "RTX 4080 SUPER 16GB": 110.8,
+        "RTX 4070 TI SUPER 16GB": 101.3,
+        "RX 7900 XTX 24GB": 113.3,
+        "RTX 4070 SUPER 12GB": 82.7,
+        "RX 7900 XT 20GB": 90.9,
+        "RTX 4070 12GB": 71.3,
+        "RX 7800 XT 16GB": 71.5,
+        "RX 7700 XT 12GB": 54.8
       }
     }
   ]

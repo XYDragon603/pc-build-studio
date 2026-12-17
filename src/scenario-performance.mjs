@@ -16,14 +16,26 @@ export function loadScenarioPerformance(directory) {
       !row.results || !Object.keys(row.results).length || !Object.values(row.results).every(value => Number.isFinite(value) && value > 0)) {
       throw new Error(`Invalid scenario benchmark cohort: ${row.id ?? '(missing ID)'}`);
     }
+    if (row.p1Fps !== undefined && (row.unit !== 'fps-average' || !row.p1Fps ||
+        typeof row.p1Fps !== 'object' || Array.isArray(row.p1Fps) ||
+        Object.entries(row.p1Fps).some(([key, fps]) => !Object.hasOwn(row.results, key) ||
+          !Number.isFinite(fps) || fps <= 0 || fps > row.results[key]))) {
+      throw new Error('Invalid 1st percentile FPS: ' + row.id);
+    }
     cohorts.set(row.id, row);
   }
   return {
-    metadata: [...cohorts.values()].map(({ results: _results, ...details }) => details),
-    forGpu: (key, capacityGB) => [...cohorts.values()].flatMap(({ results, ...details }) => {
+    metadata: [...cohorts.values()].map(({ results, p1Fps, ...details }) => ({
+      ...details,
+      ...(p1Fps ? { frameSamples: Object.entries(p1Fps).map(([model, low]) =>
+        ({ model, average: results[model], low })) } : {}),
+    })),
+    forGpu: (key, capacityGB) => [...cohorts.values()].flatMap(({ results, p1Fps, ...details }) => {
       const variant = `${key} ${capacityGB}GB`;
-      const value = Object.hasOwn(results, variant) ? results[variant] : Object.hasOwn(results, key) ? results[key] : null;
-      return value == null ? [] : [{ ...details, value, scope: 'chip-model benchmark' }];
+      const model = Object.hasOwn(results, variant) ? variant : key;
+      if (!Object.hasOwn(results, model)) return [];
+      return [{ ...details, value: results[model], ...(p1Fps?.[model] ? { p1Fps: p1Fps[model] } : {}),
+        scope: 'chip-model benchmark' }];
     }),
   };
 }

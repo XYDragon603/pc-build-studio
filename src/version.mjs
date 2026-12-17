@@ -64,6 +64,7 @@ export function catalogSourceFiles(directory = '.runtime', { patchOverlay } = {}
     ['hardware-corrections', data('hardware-corrections.json')],
     ['verified-catalog', data('catalog.json')],
     ['perf-gaming', data('perf-gaming.json')],
+    ['gpu-reference-tests', data('gpu-reference-tests.json')],
     ['scenario-performance', data('scenario-performance.json')],
   ].map(([name, path]) => ({ name, path: resolve(path) }));
 }

@@ -1,0 +1,17 @@
+[
+  {
+    "key": "RX 9070 XT",
+    "capacityGB": 16,
+    "card": "Sapphire Pulse Radeon RX 9070 XT 16GB",
+    "boostMHz": 2970,
+    "clockEvidence": "GPU-Z",
+    "driver": "Adrenalin 24.30.31.03 Beta",
+    "platform": "Ryzen 7 9800X3D · ASUS ROG Crosshair X870E Hero · 32GB DDR5-6000 CL28",
+    "publishedAt": "2025-05-30",
+    "sourceUrl": "https://lanoc.org/review/video-cards/sapphire-rx-9070-xt-pulse?showall=1",
+    "scores": {
+      "3DMark Speed Way": 6267,
+      "3DMark Port Royal": 18240
+    }
+  }
+]

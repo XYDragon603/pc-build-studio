@@ -14,6 +14,7 @@ export function loadPerformance(directory, dataFile = new URL('../data/perf-gami
   const blender = directory === null ? null : readJson(join(directory, 'blender-scores.json'), null);
   const gaming = readJson(dataFile, { cpu: null, gpu: null });
   const scenario = loadScenarioPerformance(directory);
+  const referenceTests = readJson(new URL('../data/gpu-reference-tests.json', import.meta.url), []);
   const index = list => new Map((list ?? []).map(r => [r.key, r]));
   const blenderCpu = index(blender?.cpus);
   const blenderGpu = index(blender?.gpus);
@@ -58,12 +59,15 @@ export function loadPerformance(directory, dataFile = new URL('../data/perf-gami
       }
     }
     const benchmarks = item.category === 'GPU' && key ? scenario.forGpu(key, item.specs?.capacityGB) : [];
-    if (!b && !g && !benchmarks.length) return variantNote ? { ...item, performance: { key, blender: null, gaming: null, note: variantNote } } : item;
+    // 独立评测样卡只作同芯片对照，不覆盖目录型号频率或游戏成绩。
+    const referenceTest = item.category === 'GPU' && referenceTests.find(t => t.key === key && t.capacityGB === item.specs?.capacityGB);
+    if (!b && !g && !benchmarks.length && !referenceTest) return variantNote ? { ...item, performance: { key, blender: null, gaming: null, note: variantNote } } : item;
     return {
       ...item,
       performance: {
         key,
         ...item.performance,
+        ...(referenceTest ? { referenceTest } : {}),
         ...(benchmarks.length ? { benchmarks } : {}),
         blender: b ? { score: b.score, runs: b.runs, api: b.api, sourceUrl: blender.url, snapshotGeneratedAt: blender.generatedAt ?? null } : null,
         gaming: g ? { index: g.relative, label: g.label ?? null, sourceUrl: (item.category === 'CPU' ? gaming.cpu : gaming.gpu)?.url ?? null, observedAt: (item.category === 'CPU' ? gaming.cpu : gaming.gpu)?.date ?? null, confidence: g.estimated ? 'low' : g.converted ? 'medium' : 'medium' } : null,
