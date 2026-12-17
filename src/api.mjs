@@ -383,7 +383,7 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
             };
             // 新机不复用旧件，改变原机或锁定状态时仅重算升级路径。
             const key = JSON.stringify(['rebuild', catalogReloads, params]);
-            const { plans: [plan] } = await planRunner.run(all.filter(forPlans), params, { key });
+            const { plans: [plan] } = await planRunner.run(all.filter(forPlans), params, { key, itemsKey: `rebuild|${catalogReloads}` });
             const build = plan?.picks.length ? plan : plan?.alternative;
             if (build?.picks.length) {
               const measure = upgradeMeasure(input);
@@ -433,11 +433,15 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         const key = createHash('sha256').update(JSON.stringify([
           catalogReloads, options, params, records, items.filter(i => i.priceStale).map(i => i.id),
         ])).digest('hex');
+        // 配件版本与方案参数无关：换预算或场景时线程复用已载入的配件。
+        const itemsKey = createHash('sha256').update(JSON.stringify([
+          'plans', catalogReloads, options, records, items.filter(i => i.priceStale).map(i => i.id),
+        ])).digest('hex');
         const controller = new AbortController();
         const cancel = () => controller.abort();
         response.once('close', cancel);
         if (response.destroyed) cancel();
-        const { plans, meta } = await planRunner.run(items, params, { key, signal: controller.signal })
+        const { plans, meta } = await planRunner.run(items, params, { key, itemsKey, signal: controller.signal })
           .finally(() => response.off('close', cancel));
         // 2.2.5：排除清单覆盖全部类别的可疑价格（原来只列 CPU / 显卡）；价格来源与规格来源分开列出
         meta.catalogFilter = { initialCount: pricedCatalog.length, eligibleCount: items.length, reasons: { globalMarket: pricedCatalog.filter(i => i.market !== 'cn').length, suspectPrice: pricedCatalog.filter(i => i.possiblyStale).length, workstation: pricedCatalog.filter(i => i.workstation).length, broadEstimate: pricedCatalog.filter(i => ['class-median', 'series-low'].includes(i.estimateBasis)).length },

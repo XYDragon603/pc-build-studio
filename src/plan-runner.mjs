@@ -2,11 +2,15 @@ import { Worker } from 'node:worker_threads';
 import { ApiError } from './api-error.mjs';
 import { recommendPlansWithMeta } from './recommend.mjs';
 
+const WORKER_HEAP_MB = 512;
+
 // 只向线程发送当前任务，等待中的任务可以直接撤销。调用方提供包含目录和价格状态的缓存键。
 export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, capacity = 6 } = {}) {
   const jobs = new Map();
   const cache = new Map();
   let worker, active, closed = false, seq = 0;
+  // 线程里已载入的配件版本。同一版本只发送一次配件，之后只发参数（避免每次复制整份配件）。
+  let loadedItemsKey = null;
 
   function finish(job, error, result) {
     if (active !== job) return;
@@ -32,8 +36,10 @@ export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, c
   }
 
   function start() {
-    const w = new Worker(new URL('./plan-worker.mjs', import.meta.url));
+    // 限制线程堆上限：计算产生的临时对象会更早回收，常驻内存明显下降（最重的 AI 3 万元方案实际约 260MB）。
+    const w = new Worker(new URL('./plan-worker.mjs', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } });
     worker = w;
+    loadedItemsKey = null;
     w.unref();
     w.on('message', ({ id, result, error }) => {
       if (worker !== w || active?.id !== id) return;
@@ -53,7 +59,7 @@ export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, c
     const job = active = jobs.values().next().value;
     job.started = performance.now();
     job.queueMs = Math.round(job.started - job.created);
-    const { id, items, options } = job;
+    const { id, items, options, itemsKey } = job;
     if (inline) {
       Promise.resolve().then(() => recommendPlansWithMeta(items, options))
         .then(result => finish(job, null, result), error => finish(job, error));
@@ -61,12 +67,18 @@ export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, c
     }
     try {
       if (!worker) start();
-      worker.postMessage({ id, items, options });
+      if (itemsKey && itemsKey === loadedItemsKey) worker.postMessage({ id, itemsKey, options });
+      else {
+        worker.postMessage({ id, items, itemsKey: itemsKey ?? null, options });
+        // 与线程一致：只有确实带上配件时才记为已载入。
+        if (items) loadedItemsKey = itemsKey ?? null;
+      }
     } catch (error) { finish(job, error); }
   }
 
   return {
-    async run(items, options, { key = Symbol(), signal } = {}) {
+    // itemsKey：调用方给出的配件版本标识（目录重载、价格模式与价格记录变化时须随之改变）。
+    async run(items, options, { key = Symbol(), signal, itemsKey } = {}) {
       if (closed) throw new Error('服务已关闭');
       signal?.throwIfAborted();
       const hit = cache.get(key);
@@ -76,7 +88,7 @@ export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, c
       const status = job ? 'joined' : 'miss';
       if (!job) {
         if (jobs.size >= maxJobs) throw new ApiError(429, 'PLAN_BUSY', '生成方案的请求较多，请稍后重试');
-        job = { key, cacheable: typeof key === 'string', id: ++seq, items, options, created: performance.now(), subs: new Set() };
+        job = { key, cacheable: typeof key === 'string', id: ++seq, items, options, itemsKey: typeof itemsKey === 'string' ? itemsKey : null, created: performance.now(), subs: new Set() };
         jobs.set(key, job);
       }
       return new Promise((resolve, reject) => {
@@ -91,6 +103,7 @@ export function createPlanRunner({ inline = false, maxJobs = 4, ttlMs = 60000, c
             active = null;
             void worker?.terminate();
             worker = null;
+            loadedItemsKey = null;
             pump();
           }
         }

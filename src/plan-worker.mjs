@@ -3,9 +3,14 @@
 import { parentPort } from 'node:worker_threads';
 import { recommendPlansWithMeta } from './recommend.mjs';
 
-parentPort.on('message', ({ id, items, options }) => {
+// 同一配件版本（itemsKey）只接收一次配件，之后的任务复用这里保存的一份。
+let cached = { key: null, items: null };
+
+parentPort.on('message', ({ id, items, itemsKey, options }) => {
   try {
-    parentPort.postMessage({ id, result: recommendPlansWithMeta(items, options) });
+    if (items) cached = { key: itemsKey ?? null, items };
+    else if (!itemsKey || cached.key !== itemsKey) throw new Error('方案计算线程缺少配件数据');
+    parentPort.postMessage({ id, result: recommendPlansWithMeta(cached.items, options) });
   } catch (error) {
     parentPort.postMessage({ id, error: { message: error?.message ?? String(error), status: error?.status ?? null, code: error?.code ?? null } });
   }
