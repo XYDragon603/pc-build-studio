@@ -407,3 +407,12 @@ test('原装散热不能沿用到新 CPU，联动时必须计入兼容的散热�
   assert.ok(comparisons.every(r => !r.changes.CPU || r.changes.COOLER));
   assert.ok(upgradeOptions(items, { parts, locked: ['COOLER'], budgetCents: 800000 }).comparisons.every(r => !r.changes.CPU));
 });
+
+test('原显卡显存未知时不推荐换卡，并说明原因', () => {
+  const { items, parts } = upgradeFixture();
+  const unknown = items.map(i => i.id === parts.GPU ? { ...i, specs: { ...i.specs, capacityGB: undefined } } : i);
+  const result = upgradeOptions(unknown, { parts, budgetCents: 500000 });
+  assert.equal(result.options.some(o => o.slot === 'GPU'), false);
+  assert.ok(result.messages.some(m => /显存容量数据/.test(m)));
+  assert.equal(upgradeOptions(items, { parts, budgetCents: 500000 }).messages.some(m => /显存容量数据/.test(m)), false);
+});

@@ -60,6 +60,8 @@ export function upgradeOptions(items, input) {
   for (const k of upgradeSlots) {
     const old = original[k];
     if (!locked.includes(k) && base[k] && !(old > 0)) messages.push(k + ' 缺少原机同口径数据，暂不计算该项提升。');
+    // 原卡显存未知时无法确认新卡不缩水，保持不推荐，但要说明原因
+    else if (k === 'GPU' && !locked.includes(k) && base.GPU && !(base.GPU.specs.capacityGB > 0)) messages.push('原显卡缺少显存容量数据，无法确认新卡显存不缩水，暂不比较显卡升级。');
     available[k] = available[k].filter(i => {
       const v = measure(k, i);
       if (!base[k]) return v > 0;
