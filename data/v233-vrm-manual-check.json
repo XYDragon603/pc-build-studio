@@ -1,0 +1,31 @@
+{
+  "id": "v233-vrm-manual-check-20261216",
+  "source": "2026-12-16 两款主板供电原文核对（接 v231-vrm-evidence）。七彩虹官网产品页可读取，原文写明供电，改为 verified；技嘉 / AORUS 产品页仍拒绝读取（403，未绕过），只从官方下载服务器的用户手册核实了 CPU 供电接口，供电相数仍为检索摘要，保持 secondary。",
+  "records": [
+    { "op": "UPDATE", "component_id": "zol-2143402", "category": "MOTHERBOARD", "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14", "hardware_revision": "V14",
+      "field_path": "specs.vrmVcoreStages", "old_value": null, "new_value": 10, "source_url": "https://www.colorful.cn/home/product?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+      "source_type": "manufacturer", "observed_at": "2026-12-16", "verified_at": "2026-12-16", "confidence": "high", "verification_status": "verified", "notes": "官网产品页（标题“BATTLE-AX B850M-PLUS S WIFI7 V14（超级黑刃）”）“采用10+2+1相强化供电设计，F.C.C铁素体电感（Dr MOS 55A）”：Vcore 10 相；未写是否并联，不填并联方式" },
+    { "op": "UPDATE", "component_id": "zol-2143402", "category": "MOTHERBOARD", "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14", "hardware_revision": "V14",
+      "field_path": "specs.vrmStageAmps", "old_value": null, "new_value": 55, "unit": "A", "source_url": "https://www.colorful.cn/home/product?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+      "source_type": "manufacturer", "observed_at": "2026-12-16", "verified_at": "2026-12-16", "confidence": "high", "verification_status": "verified", "notes": "官网“Dr MOS 55A”" },
+    { "op": "UPDATE", "component_id": "zol-2143402", "category": "MOTHERBOARD", "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14", "hardware_revision": "V14",
+      "field_path": "specs.vrmStageType", "old_value": null, "new_value": "drmos", "source_url": "https://www.colorful.cn/home/product?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c",
+      "source_type": "manufacturer", "observed_at": "2026-12-16", "verified_at": "2026-12-16", "confidence": "high", "verification_status": "verified", "notes": "官网“Dr MOS 55A”" },
+    { "op": "UPDATE", "component_id": "zol-2143402", "category": "MOTHERBOARD", "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14", "hardware_revision": "V14",
+      "field_path": "specs.vrmEvidence", "old_value": { "status": "secondary", "sourceUrl": "https://detail.zol.com.cn/2144/2143402/param.shtml", "note": "参数站资料，厂商规格未列供电" },
+      "new_value": { "status": "verified", "sourceUrl": "https://www.colorful.cn/home/product?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c", "note": "七彩虹官网产品页：10+2+1 相，Dr MOS 55A" },
+      "source_url": "https://www.colorful.cn/home/product?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c", "source_type": "manufacturer", "observed_at": "2026-12-16", "verified_at": "2026-12-16", "confidence": "high", "verification_status": "verified", "notes": "供电资料核实状态：厂商原文；原 10+2+1 布局与官网一致" },
+    { "op": "UNRESOLVED", "component_id": "zol-2143402", "category": "MOTHERBOARD", "manufacturer_model": "七彩虹BATTLE-AX B850M-PLUS S WIFI7 V14", "hardware_revision": "V14",
+      "field_path": "specs.cpuPowerConnectors", "source_url": "https://www.colorful.cn/home/product?mid=84&id=05bcdc07-59a6-484b-8073-0ff793f3f62c", "source_type": "manufacturer", "observed_at": "2026-12-16", "confidence": "low", "verification_status": "unresolved", "notes": "官网产品页与规格数据都未列 CPU 供电接口" },
+
+    { "op": "UPDATE", "component_id": "buildcores-6efb715c-74b5-4f50-8948-46069e4e1307", "category": "MOTHERBOARD", "manufacturer_model": "Gigabyte B860M AORUS ELITE WIFI6E ICE DDR5 Micro ATX", "manufacturer_sku": "B860M AORUS ELITE WIFI6E ICE",
+      "field_path": "specs.cpuPowerConnectors", "old_value": null, "new_value": "2×8pin", "source_url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b860m-ae-wf6e_1003_e.pdf",
+      "source_type": "manufacturer", "observed_at": "2026-12-16", "verified_at": "2026-12-16", "confidence": "high", "verification_status": "verified", "notes": "官方用户手册 Rev. 1003（封面 B860M AORUS ELITE WIFI6E ICE）规格表“2 x 8-pin ATX 12V power connectors”" },
+    { "op": "UPDATE", "component_id": "buildcores-6efb715c-74b5-4f50-8948-46069e4e1307", "category": "MOTHERBOARD", "manufacturer_model": "Gigabyte B860M AORUS ELITE WIFI6E ICE DDR5 Micro ATX",
+      "field_path": "specs.vrmEvidence", "old_value": { "status": "secondary", "sourceUrl": "https://www.gigabyte.com/Motherboard/B860M-AORUS-ELITE-WIFI6E-ICE", "note": "厂商页面拒绝自动读取，按检索摘要记录，待人工核对原文" },
+      "new_value": { "status": "secondary", "sourceUrl": "https://www.gigabyte.com/Motherboard/B860M-AORUS-ELITE-WIFI6E-ICE", "note": "CPU 供电接口已按官方手册核实；供电相数（12*+1+2，6+6 并联）仍来自检索摘要，产品页拒绝自动读取，需人工打开核对" },
+      "source_url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b860m-ae-wf6e_1003_e.pdf", "source_type": "manufacturer", "observed_at": "2026-12-16", "verified_at": "2026-12-16", "confidence": "medium", "verification_status": "unverified", "notes": "手册不含供电相数；仍待人工核对产品页" },
+    { "op": "UNRESOLVED", "component_id": "buildcores-6efb715c-74b5-4f50-8948-46069e4e1307", "category": "MOTHERBOARD", "manufacturer_model": "Gigabyte B860M AORUS ELITE WIFI6E ICE DDR5 Micro ATX",
+      "field_path": "specs.vrmLayout", "source_url": "https://www.gigabyte.com/Motherboard/B860M-AORUS-ELITE-WIFI6E-ICE", "source_type": "manufacturer", "observed_at": "2026-12-16", "confidence": "medium", "verification_status": "unresolved", "notes": "技嘉 / AORUS 产品页与规格页均返回 403；官方手册未列供电。需在浏览器人工打开产品页核对“12*+1+2 Twin Digital VRM”与功率级电流" }
+  ]
+}

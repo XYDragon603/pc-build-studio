@@ -177,10 +177,11 @@ export function coolerThermalCheck(cpu, cooler, pc, board = {}, workload = {}, {
   const tested = !stock && measuredCooling(cpu, cooler, pc, board, workload);
   if (tested) return { status: 'PASS', critical: false, detail: `CPU 持续负载 ${watts}W${limitNote}。有同插槽、机箱进风条件下 ≥${watts}W、≥20 分钟的温度测试，环境 ≥${workload.ambientC ?? 25}°C；来源 ${tested.sourceUrl}`,
     evidence: { type: 'measurement', coveredWatts: tested.powerWatts, sourceUrl: tested.sourceUrl } };
-  const cap = coolingCapacity(cooler ?? {}, { stock, cpu, quiet: workload.quiet, maxNoiseDbA: workload.maxNoiseDbA ?? 35 });
+  const thermalOptions = { stock, cpu, requiredWatts: watts, quiet: workload.quiet, maxNoiseDbA: workload.maxNoiseDbA ?? 35 };
+  const cap = coolingCapacity(cooler ?? {}, thermalOptions);
   const evidence = { type: cap.level === 'measured' ? 'measurement' : cap.level === 'none' ? 'incomplete' : cap.level === 'vendor_rating' ? 'vendor-rating' : 'engineering-judgment',
     level: cap.level, coveredWatts: cap.watts, requiredWatts: watts, sourceUrl: cap.sourceUrl, confidence: cap.confidence,
-    ...coolingEvidenceBreakdown(cooler ?? {}, { stock, cpu, quiet: workload.quiet }), appliedPowerLimitW: limited ?? null, sustainedTempC: null };
+    ...coolingEvidenceBreakdown(cooler ?? {}, thermalOptions), appliedPowerLimitW: limited ?? null, sustainedTempC: null };
   if (capacityCovers(cap, watts)) {
     return { status: 'CONDITIONAL', critical: false, evidence,
       detail: `CPU 持续负载 ${watts}W${limitNote}。依据：${cap.basis}${cap.sourceUrl ? `（${cap.sourceUrl}）` : ''}，覆盖 ${cap.watts}W。${cap.userMeasured ? '实测来自你自己的机器，换用其他 CPU、机箱或环境温度更高时，' : cap.level === 'measured' ? '测试平台与本机机箱风道不同，' : ''}本机持续满载温度${workload.quiet ? '与噪音' : ''}仍需实测确认。` };

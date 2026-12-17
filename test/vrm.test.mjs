@@ -61,3 +61,19 @@ test('v231 供电资料补丁：全部记录通过校验，厂商页面无法读
   }
   assert.ok(patch.records.every(r => r.op !== 'UPDATE' || /^https:\/\//.test(r.source_url)));
 });
+
+test('供电原文核对（v233 记录本身）：七彩虹按官网原文记为已核实；v233 当时未读到技嘉原文，这批记录不得把供电相数标为已核实（技嘉由 v234 另行核实）', () => {
+  const patch = JSON.parse(readFileSync(new URL('../data/v233-vrm-manual-check.json', import.meta.url), 'utf8'));
+  for (const r of patch.records.filter(r => r.verification_status === 'verified')) {
+    assert.equal(r.source_type, 'manufacturer', `${r.field_path} 已核实必须来自厂商`);
+    assert.match(r.source_url, /^https:\/\/(www\.colorful\.cn|download\.gigabyte\.com)\//);
+  }
+  const colorful = patch.records.find(r => r.component_id === 'zol-2143402' && r.field_path === 'specs.vrmEvidence');
+  assert.equal(colorful.new_value.status, 'verified');
+  const gigabyte = patch.records.filter(r => r.component_id.startsWith('buildcores-6efb715c'));
+  assert.equal(gigabyte.find(r => r.field_path === 'specs.vrmEvidence').new_value.status, 'secondary');
+  assert.ok(!gigabyte.some(r => ['specs.vrmLayout', 'specs.vrmVcoreStages', 'specs.vrmStageAmps'].includes(r.field_path) && r.verification_status === 'verified'));
+  // 七彩虹 10 级 55A DrMOS：230W 也按厂商资料通过
+  const r = vrmCheck({ maxPowerWatts: 230 }, { vrmLayout: '10+2+1', vrmVcoreStages: 10, vrmStageAmps: 55, vrmStageType: 'drmos', vrmEvidence: colorful.new_value });
+  assert.equal(r.status, 'PASS');
+});

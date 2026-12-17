@@ -55,14 +55,24 @@ export function coolerProfile(specs = {}) {
  * 某散热器能被证据支持的持续功耗。返回 { watts, level, basis, sourceUrl, confidence }，watts 为 0 表示没有任何依据。
  * opts.quiet：安静优先只认实测（需有噪音数据）或给 30% 余量。
  */
-export function coolingCapacity(coolerSpecs, { stock = false, cpu = {}, quiet = false, maxNoiseDbA = 35 } = {}) {
+export function coolingCapacity(coolerSpecs, { stock = false, cpu = {}, quiet = false, requiredWatts = 0, maxNoiseDbA = 35 } = {}) {
   if (stock) return { watts: 95, level: 'stock', basis: '盒装原装散热器，按该 CPU 默认功耗限制设计', sourceUrl: null, confidence: 'low' };
   const p = coolerProfile(coolerSpecs ?? {});
   const usable = p.tests.filter(t => (https(t.source_url) || t.user_measurement) && t.tested_power_w > 0 && t.sustained_test_duration >= 10 &&
     (t.temperature_limit_c == null || t.cpu_temperature_c == null || t.cpu_temperature_c < t.temperature_limit_c) &&
     (!quiet || (t.noise_dba != null && t.noise_dba <= maxNoiseDbA)));
-  if (usable.length) {
-    const best = usable.reduce((a, b) => (b.tested_power_w > a.tested_power_w ? b : a));
+  // 低功耗样本不代表散热上限。目标更高时仍允许采用原有厂商标称策略，
+  // 遇到实测触温度墙时不据此放宽要求。
+  const vendorCap = p.vendor_rating_w && https(p.vendor_source_url)
+    ? Math.min(VENDOR_RATING_MAX_W, quiet ? Math.floor(p.vendor_rating_w / 1.3) : p.vendor_rating_w) : 0;
+  const preferVendor = usable.length && requiredWatts > 0 && usable.every(t =>
+    t.tested_power_w < Math.min(requiredWatts, vendorCap)) && !p.tests.some(t =>
+      t.temperature_limit_c != null && t.cpu_temperature_c >= t.temperature_limit_c && t.tested_power_w <= requiredWatts);
+  if (usable.length && !preferVendor) {
+    // 同插槽且覆盖目标负载的实测优先。没有足够的同平台证据时保留跨平台来源。
+    const matching = requiredWatts > 0 && cpu.socket ? usable.filter(t =>
+      t.tested_power_w >= requiredWatts && String(t.tested_socket).toUpperCase() === String(cpu.socket).toUpperCase()) : [];
+    const best = (matching.length ? matching : usable).reduce((a, b) => (b.tested_power_w > a.tested_power_w ? b : a));
     const sameSocket = best.tested_socket && cpu.socket && String(best.tested_socket).toUpperCase() === String(cpu.socket).toUpperCase();
     const user = best.user_measurement;
     return { watts: best.tested_power_w, level: 'measured', userMeasured: Boolean(user), basis: `${user ? '本机实测' : '实测'}：${best.tested_cpu ?? '未注明 CPU'}（${best.tested_socket ?? '插槽未注明'}）持续 ${best.tested_power_w}W、${best.sustained_test_duration} 分钟${best.cpu_temperature_c != null ? `、CPU ${best.cpu_temperature_c}°C` : ''}${best.ambient_temperature_c != null ? `（环境 ${best.ambient_temperature_c}°C）` : ''}${user ? `；测量方法：${user.method}；测量日期 ${String(user.measuredAt).slice(0, 10)}` : ''}`,
@@ -83,12 +93,12 @@ export function coolingCapacity(coolerSpecs, { stock = false, cpu = {}, quiet = 
 /**
  * 散热依据分项（2.2.3）：厂商标称、独立测试功耗、工程推断上限、推荐策略适用上限分开记录，不互相替代。
  */
-export function coolingEvidenceBreakdown(coolerSpecs = {}, { stock = false, cpu = {}, quiet = false } = {}) {
+export function coolingEvidenceBreakdown(coolerSpecs = {}, { stock = false, cpu = {}, quiet = false, requiredWatts, maxNoiseDbA } = {}) {
   const p = coolerProfile(coolerSpecs ?? {});
   const tested = p.tests.filter(t => (https(t.source_url) || t.user_measurement) && t.tested_power_w > 0);
-  const best = tested.reduce((a, b) => (!a || b.tested_power_w > a.tested_power_w ? b : a), null);
+  const cap = coolingCapacity(coolerSpecs, { stock, cpu, quiet, requiredWatts, maxNoiseDbA });
+  const best = cap.test ?? tested.reduce((a, b) => (!a || b.tested_power_w > a.tested_power_w ? b : a), null);
   const eng = ENGINEERING_LIMITS.find(l => l.test(p));
-  const cap = coolingCapacity(coolerSpecs, { stock, cpu, quiet });
   return {
     vendorRatingW: p.vendor_rating_w && https(p.vendor_source_url) ? p.vendor_rating_w : null,
     testedPowerW: best?.tested_power_w ?? null, testedCpu: best?.tested_cpu ?? null, testedTempC: best?.cpu_temperature_c ?? null, testedDurationMin: best?.sustained_test_duration ?? null, testedSourceUrl: best?.user_measurement ? null : best?.source_url ?? null, testedByUser: Boolean(best?.user_measurement),
