@@ -56,7 +56,7 @@ test('游戏细分任务：2K 高刷电竞提高 CPU 权重，1080p 3A 大作提
 
 test('没有用满预算时说明原因：更强组合都需核实时写明是哪一项，并建议性能优先', () => {
   seq = 0;
-  const items = [...base(), gpu(4200, 'SAFE 8PIN', 75), gpu(6500, 'BIG 16PIN', 80, { boardPowerWatts: 360, powerPins: { pin16: 1 }, heightMm: 140 })];
+  const items = [...base(), gpu(4200, 'SAFE 8PIN', 75), gpu(6500, 'BIG 16PIN', 80, { boardPowerWatts: 450, powerPins: { pin16: 1 }, heightMm: 140 })];
   const p = optimizePlans(items, { budgetCents: 1500000, scenarios: ['2k'], tierRatios: { balanced: 1 }, strategy: 'value' }).plans[0];
   assert.equal(p.picks.find(x => x.slot === 'GPU').item.name, 'SAFE 8PIN');
   assert.ok(p.budgetUse, '剩钱较多时有说明');

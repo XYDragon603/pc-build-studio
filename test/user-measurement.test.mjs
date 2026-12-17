@@ -36,7 +36,7 @@ test('保存本机实测后：目录读到新值并标记来源，16pin 供电�
   const item = await put.json();
   assert.equal(item.specs.gpuCableClearanceMm, 195);
   assert.ok(item.specs.specEvidence.some(e => e.kind === 'user-measurement' && /卷尺/.test(e.method)));
-  const gpu = { name: 'RTX 5080', specs: { chipset: 'GeForce RTX 5080', lengthMm: 300, heightMm: 140, slotWidth: 3, boardPowerWatts: 360, powerPins: { pin16: 1 } } };
+  const gpu = { name: 'RTX 5090', specs: { chipset: 'GeForce RTX 5090', lengthMm: 300, heightMm: 140, slotWidth: 3, boardPowerWatts: 575, powerPins: { pin16: 1 } } };
   const cable = evaluateBuild({ GPU: gpu, CASE: { name: item.name, specs: item.specs } }).find(c => c.id === 'gpuCable');
   assert.equal(cable.status, 'CONDITIONAL', '140 + 35 = 175mm ≤ 195mm，余量 20mm');
   assert.equal(cable.blocking, false);

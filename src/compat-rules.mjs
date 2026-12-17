@@ -190,13 +190,18 @@ export function gpuPowerCheck(gpu, psu) {
  * 需求：显卡 / 线材厂商给出的要求（requiredCableClearanceMm，含显卡高度）优先；否则用 35mm 工程参考值
  * （常见厂商安装建议，PCI-SIG 没有适用于全部线材的统一数值）。插头位置：powerConnectorPosition 为 'end' 时不占侧板空间。
  * 空间：只认机箱的供电线空间 gpuCableClearanceMm 或显卡高度限制 maxGpuHeightMm（同一基准）。
- * CPU 散热器限高测量基准不同，只作参考，不能确认安全空间；高功耗（≥300W）缺少依据时为关键待核实。
+ * CPU 散热器限高测量基准不同，只作参考，不能确认安全空间。
+ * 2.3.0：按整卡功耗分级。≥400W（RTX 4090 / 4090 D / 5090 一档，烧口报告集中的区间）缺少依据时为关键待核实；
+ * 已知功耗且 <400W（RTX 5070 Ti / 5080 一档）缺少机箱数据时按装机条件处理（需满足条件），不阻断推荐。
+ * 有机箱数据时照常计算余量：空间不足仍为不兼容；余量 <10mm 时 ≥400W 为关键待核实。
  */
 export const CABLE_BEND_REFERENCE_MM = 35;
+export const CABLE_BLOCKING_WATTS = 400;
 const mm = v => Math.round(v * 10) / 10;
 export function gpuCableClearance(gpu = {}, pc = {}) {
-  const watts = gpuPowerWatts(gpu) ?? 0;
-  const critical = watts >= 300;
+  const known = gpuPowerWatts(gpu);
+  const watts = known ?? 0;
+  const critical = watts >= CABLE_BLOCKING_WATTS;
   if (gpu.powerConnectorPosition === 'end') return { status: CONDITIONAL, critical: false, detail: '16pin 插头在显卡尾部，不占侧板方向空间；需核对显卡长度方向与前置风扇 / 冷排的走线余量。' };
   const vendorNeed = gpu.requiredCableClearanceMm;
   const need = vendorNeed ?? (gpu.heightMm != null ? mm(gpu.heightMm + CABLE_BEND_REFERENCE_MM) : null);
@@ -210,8 +215,12 @@ export function gpuCableClearance(gpu = {}, pc = {}) {
     return { status: vendorNeed ? PASS : CONDITIONAL, critical: false, detail: `16pin 供电线需 ${needText}，机箱空间 ${room}mm${measuredNote}，余量 ${margin}mm。插头须插到底，直线段内不要弯折。` };
   }
   const proxy = pc.maxCoolerHeightMm != null && need != null ? mm(pc.maxCoolerHeightMm - need) : null;
+  const proxyText = proxy != null ? `；CPU 散热器限高 ${pc.maxCoolerHeightMm}mm 与显卡高度测量基准不同，不能作为供电线空间依据（按其粗算余量 ${proxy}mm，仅供参考）` : '';
+  if (known != null && !critical) return { status: CONDITIONAL, critical: false,
+    detail: `16pin 供电线需 ${needText}。机箱没有公布显卡高度限制或供电线空间${proxyText}。显卡约 ${watts}W（低于 ${CABLE_BLOCKING_WATTS}W），按装机条件处理：插头插到底、插头后约 ${CABLE_BEND_REFERENCE_MM}mm 内不弯折、侧板不得压到插头；放不下时改用原厂 90° 线或更宽的机箱。`,
+    evidence: { type: 'assembly-condition', requiredMm: need, proxyMarginMm: proxy } };
   return { status: UNKNOWN, critical,
-    detail: `16pin 供电线需 ${needText}。机箱没有公布显卡高度限制或供电线空间${proxy != null ? `；CPU 散热器限高 ${pc.maxCoolerHeightMm}mm 与显卡高度测量基准不同，不能作为供电线空间依据（按其粗算余量 ${proxy}mm，仅供参考）` : ''}。${critical ? `显卡约 ${watts}W，属高功耗 16pin，须实测侧板空间或确认机箱 / 线材厂商数据后再使用。` : '需核实侧板空间。'}`,
+    detail: `16pin 供电线需 ${needText}。机箱没有公布显卡高度限制或供电线空间${proxyText}。${critical ? `显卡约 ${watts}W，属 ≥${CABLE_BLOCKING_WATTS}W 高功耗 16pin，须实测侧板空间或确认机箱 / 线材厂商数据后再使用。` : '显卡功耗未知，需核实侧板空间。'}`,
     evidence: { type: 'incomplete', requiredMm: need, proxyMarginMm: proxy } };
 }
 
