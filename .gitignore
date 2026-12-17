@@ -25,3 +25,5 @@ reports/v[0-9][0-9][0-9]-*/
 # 本机工作区与审核包（含 ZOL 型号与参考价，只留本地）
 .worktrees/
 release-review/
+reports/smoke-*.json
+reports/batch-*/
