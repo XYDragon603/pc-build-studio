@@ -200,3 +200,17 @@ npm run catalog:import
 字段取值：`condition` 为 `new` / `used` / `refurbished` / `old-stock` / `oem`；`stockStatus` 为 `in_stock` / `out_of_stock` / `unknown`；`priceType` 为 `manual` / `verified` / `reference` / `estimate`（`verified` 必须带 HTTPS `sourceUrl`）；货币只支持 `CNY`。
 
 `priceMode: "manual"` 时，每个配件取最新一条有效记录（价格 + 运费）；默认忽略二手、翻新、拆机和明确无货的记录。目录参考价超过 14 天、用户记录超过 30 天标记 `priceStale: true`。`GET /catalog?priceMode=manual&allowUsed=true` 按同样规则显示价格，条目带 `priceSource: "catalog" | "user"`。
+
+## 网游帧率对照
+
+- GET /api/v1/performance/scenarios 的 cohorts 中，提供第 1 百分位帧率的组含 frameSamples 数组，model、average、low 分别为显卡型号、平均 FPS 和 P1 FPS。仅同一组内可比。
+- 配单结果 corePerformance.benchmark.p1Fps、升级结果 current.scores.p1Fps、显卡 gains 条目的 p1Fps 及 rebuild.scores.p1Fps 均为可选数值。缺测时省略，不用平均帧估算。
+
+## 单件与多件联动升级、新品记录
+
+- `GET /api/v1/catalog/discovery` 读取最近一次新品发现结果。无记录返回 null。at 为扫描时间，added 为入库名称，failedPages、missing 和 stopped 分别记录空列表页数、缺参条数和中断原因。
+- `POST /api/v1/upgrades` 在当前目录中比较单件及联动替换，仅读取配置。parts 使用 CPU、GPU、MOTHERBOARD、RAM、SSD、PSU、CASE、COOLER 八个键，值为目录 ID，GPU 和 COOLER 分别允许 igpu、stock。locked 为保留的槽位数组，budgetCents 为新增预算（正整数分）。metric 支持 gaming 和 blender，benchmarkId 可选，仅指定显卡平均帧率测试组。
+- current.scores 为原机 CPU、GPU 成绩及 RAM、SSD 容量，缺少成绩时省略相应键。current.prices 为独立配件的国内目录参考价（分），缺价、疑似过时或宽泛估价返回 null。回收报价与年限参数仅在前端计算，不随请求提交。
+- compareNew 为 true 时另按相同付款预算生成独立的均衡档主机，不继承 locked。通用游戏可用 scenario 选择 1080p、2k 或 4k，默认 2k。指定测试组或 Blender 以相应任务为准。可选 rebuild 包含场景 scenario、整机总价 totalCents、配件 picks、同口径 scores、原装散热 stockCooler、待确认 pending 和关键阻断 blocked。超预算备选需按 totalCents 与请求预算比较，未找到新机时省略 rebuild。historical 标记历史测试组。
+- 返回 options、comparisons 和 messages。options 保留单件结果。comparisons 含按可应用状态、追加费用排序的单件和多件方案。每个方案的 changes 是槽位到新件的映射，gains 记录每项 old、value、unit 及相对原机的 percent。缺少原始值时 percent 为 null。
+- totalCents 包含各新件目录价与额外附件费用 extraCents。extrasAdded 给出增量明细，additionalCosts 用于更新替换后的整机附件。blocked 为真时不可应用，warnings 为条件和风险说明。cheaperIndex 若存在，指向同一 comparisons 数组中提升指标不低的更便宜方案，从 0 开始。每个方案均基于原机独立计算。

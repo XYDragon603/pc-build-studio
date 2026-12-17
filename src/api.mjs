@@ -1,3 +1,4 @@
+import { upgradeOptions, upgradeMeasure } from './upgrade-options.mjs';
 import { reviewBatch, reviewReason } from './shop-review.mjs';
 import { offerScope } from './shop-price.mjs';
 import { tracking, saveWatch } from './deal-tracking.mjs';
@@ -17,7 +18,7 @@ import { JdUnion } from './jdunion.mjs';
 import { SLOTS as RECOMMEND_SLOTS } from './recommend.mjs';
 import { createPlanRunner } from './plan-runner.mjs';
 import { normalizeSpecOverride } from './catalog-corrections.mjs';
-import { validateWorkload } from './workloads.mjs';
+import { validateWorkload, WORKLOAD_TASKS } from './workloads.mjs';
 import { STRATEGIES } from './recommendation-strategy.mjs';
 import { dataQualityReport } from './data-quality.mjs';
 import { auditPrice, applyPriceMode, parseCsv, PriceStore, toCsv } from './prices.mjs';
@@ -333,6 +334,10 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         response.writeHead(204).end();
         return;
       }
+      if (pathname === '/api/v1/catalog/discovery' && method === 'GET') {
+        const summary = catalogDirectory === null ? null : await new LocalStore(catalogDirectory).read('zol-discovery.json', null);
+        return json(response, 200, summary);
+      }
       if (pathname === '/api/v1/catalog/suggest' && method === 'GET') return json(response, 200, catalog.suggest(url.searchParams));
       if (singleProduct && method === 'GET') return json(response, 200, catalog.get(singleProduct[1]));
       if (pathname === '/api/v1/templates/demo' && method === 'GET') return json(response, 200, calculateBuild(buildTemplate('demo')));
@@ -360,6 +365,45 @@ export function createApiServer({ directory, catalogDirectory = directory, stati
         await builds.remove(singleBuild[1], version);
         response.writeHead(204).end();
         return;
+      }
+      if (pathname === '/api/v1/upgrades' && method === 'POST') {
+        const input = await readJson(request);
+        const all = catalog.all();
+        const result = upgradeOptions(all, input);
+        if (input.compareNew === true) {
+          const group = catalog.performanceSources.scenarioCohorts.find(g => g.id === input.benchmarkId && g.unit === 'fps-average');
+          const task = group?.task ?? (input.metric === 'blender' ? 'blender' : undefined);
+          const scenario = Object.keys(WORKLOAD_TASKS).find(k => WORKLOAD_TASKS[k].includes(task))
+            ?? (['1080p','2k','4k'].includes(input.scenario) ? input.scenario : '2k');
+          result.historical = Boolean(group?.historical);
+          try {
+            const params = {
+              budgetCents: input.budgetCents, exactBudget: true, scenarios: [scenario], tierRatios: { balanced: 1 }, maxOverPercent: 0,
+              workload: { task, benchmarkId: group?.id },
+            };
+            // 新机不复用旧件，改变原机或锁定状态时仅重算升级路径。
+            const key = JSON.stringify(['rebuild', catalogReloads, params]);
+            const { plans: [plan] } = await planRunner.run(all.filter(forPlans), params, { key });
+            const build = plan?.picks.length ? plan : plan?.alternative;
+            if (build?.picks.length) {
+              const measure = upgradeMeasure(input);
+              result.rebuild = {
+                scenario, totalCents: build.totalCents, stockCooler: build.stockCooler,
+                blocked: Boolean(build.assessment?.blockingChecks?.length),
+                pending: !build.assessment || build.assessment.needsConfirmation ||
+                  build.assessment.requirements !== 'met' || build.assessment.budget === 'pending_accessory_price',
+                scores: { p1Fps: measure('p1Fps', build.picks.find(p => p.slot === 'GPU')?.item),
+                  ...Object.fromEntries(build.picks.filter(p => ['CPU','GPU','RAM','SSD'].includes(p.slot))
+                  .map(p => [p.slot, measure(p.slot, p.item)])) },
+                picks: build.picks.map(({slot,item}) => ({slot, name: item.name, priceCents: item.estimatedPriceCents})),
+              };
+            }
+          } catch (error) {
+            console.warn('新机对照生成失败', error.message);
+            result.messages.push('新机对照暂不可用，仍可比较升级方案。');
+          }
+        }
+        return json(response, 200, result);
       }
       if (pathname === '/api/v1/plans' && method === 'POST') {
         const { budgetCents, scenarios = [], peripherals = [], maxOverPercent = null, locked = {}, priceMode, allowUsed, allowModified = false, strategy = 'balanced', workload: workloadInput = {}, accessoryPricing: accessoryInput = {} } = await readJson(request);

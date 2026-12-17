@@ -104,3 +104,23 @@ describe('导出清单', () => {
     expect(md).toMatch(/^- [✓!?✗–] /m);
   });
 });
+
+it('整套升级按一次操作应用，任一槽锁定则全部保留', () => {
+  const b = demoBuild();
+  const action = {
+    type: 'applyUpgrade' as const,
+    replacements: [
+      { candidate: candidateById('gpu-galax')!, priceCents: 200000 },
+      { candidate: candidateById('cpu-14600kf')!, priceCents: 100000 },
+    ],
+    accessories: [{ id: 'custom-case-fans', name: '补充风扇', spec: '120mm', priceCents: 5000, origin: 'auto-accessory' as const }],
+  };
+  expect(buildReducer(b, action)).toBe(b);
+  const unlocked = buildReducer(b, { type: 'toggleLock', slot: 'cpu' });
+  const next = buildReducer(unlocked, action);
+  expect(next.slots.cpu.part?.priceCents).toBe(100000);
+  expect(next.slots.gpu.part?.priceCents).toBe(200000);
+  expect(next.slots.ram).toBe(unlocked.slots.ram);
+  expect(next.custom).toContainEqual(action.accessories[0]);
+  expect(unlocked.slots.gpu.part).toBeNull();
+});

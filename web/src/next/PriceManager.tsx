@@ -174,6 +174,7 @@ export function PriceManager({ onToast, onChanged }: { onToast: (text: string) =
         ? <OrderImport key={part.id} part={part} onImported={() => { changed(); void load(); }} />
         : <p className="nx-muted">请先选择配件，再导入已完成的京东或天猫订单。首页选择“近30天订单实付优先”可用成交单价估算预算。</p>)}
       {mode === 'hardware' && <>
+      {!part && <DiscoveryStatus />}
       {!part && <MaintenanceList key={slot} category={SLOT_TO_API[slot]} onChoose={item => { setPart(item); setQuery(item.name); }} />}
       {part && <button type="button" className="nx-btn nx-btn-outline" onClick={() => { setPart(null); setQuery(''); }}>返回待维护列表</button>}
       {part && <SpecCorrection key={part.id} part={part} onSaved={onToast} onChanged={changed} />}
@@ -225,4 +226,18 @@ export function PriceManager({ onToast, onChanged }: { onToast: (text: string) =
       </section>}
     </div>
   );
+}
+
+function DiscoveryStatus() {
+  const [record, setRecord] = useState<Awaited<ReturnType<typeof api.discovery>>>();
+  const [error, setError] = useState('');
+  useEffect(() => { void api.discovery().then(setRecord).catch(e => setError(String(e))); }, []);
+  return <section className="nx-panel">
+    <h2>新品发现记录</h2>
+    {error || (record === undefined ? '读取中…' : !record ? '暂无扫描记录。运行新品发现任务后会在这里显示。' :
+      <><p>{new Date(record.at).toLocaleString()} · 新增 {record.added.length} 款 · 缺少参数 {record.missing} 款 · 未读到商品的列表 {record.failedPages} 页</p>
+        {record.stopped && <p role="alert">扫描中断，已保留有效记录。{record.stopped}</p>}
+        {record.added.length > 0 && <details><summary>查看新入库型号</summary><ul>{record.added.map((name,i) => <li key={i}>{name}</li>)}</ul></details>}
+      </>)}
+  </section>;
 }

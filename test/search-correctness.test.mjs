@@ -1,7 +1,10 @@
+import { upgradeOptions } from '../src/upgrade-options.mjs';
 // 搜索正确性（V2.2.1 P0-12）：小型合成目录 + 完整穷举作为参考解，验证正式推荐引擎 optimizePlans（与 /plans 接口同一入口）。
 // 所有断言都调用正式引擎，不另写演示函数；穷举参考只用于比对。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { cpuBalanceTarget } from '../src/scoring-profiles.mjs';
+import { selectBuild, selectionValue } from '../src/recommendation-strategy.mjs';
 import { optimizePlans, tradeoffNotes } from '../src/optimizer.mjs';
 import { evaluateBuild, FAIL, powerEstimate } from '../src/compat-rules.mjs';
 import { corePerformance } from '../src/recommendation-strategy.mjs';
@@ -275,4 +278,132 @@ test('无法达到明确容量时列出缺口，不能把 960GB 当成用户指�
   });
   assert.deepEqual(plan.unmetRequirements, ['内存 ≥ 96GB', '硬盘 ≥ 1TB']);
   assert.equal(plan.formalRecommendation, false);
+});
+
+test('游戏目标超出实测上限时，优先保留硬件要求并给出同组最高平均帧率和差距', () => {
+  const items = makeCatalog();
+  const cards = items.filter(i => i.category === 'GPU');
+  for (const [i, value] of [135, 91.5, 112.1].entries()) {
+    cards[i].performance.benchmarks = [{ id: 'fps-test', unit: 'fps-average', task: 'raster', value, reference: 100 }];
+  }
+  const run = (targetFps, benchmarkId = 'fps-test') => optimizePlans(items, {
+    budgetCents: 2500000, tierRatios: { balanced: 1 }, maxOverPercent: 0, scenarios: ['2k'],
+    workload: { benchmarkId, task: 'raster', targetFps, minVramGB: 16, minRamGB: 64 },
+  }).plans[0];
+  const short = run(144);
+  assert.equal(short.corePerformance.benchmark.value, 112.1);
+  assert.equal(short.assessment.requirements, 'unmet');
+  assert.ok(short.notes.some(n => n.includes('31.9 FPS')));
+  assert.equal(short.formalRecommendation, false);
+  assert.equal(short.picks.find(p => p.slot === 'RAM').item.specs.capacityGB, 64);
+  const reachable = run(110);
+  assert.equal(reachable.corePerformance.benchmark.value, 112.1);
+  assert.deepEqual(reachable.unmetRequirements, []);
+  assert.ok(reachable.notes.some(n => n.includes('余量较小')));
+  const unknown = run(144, 'unknown');
+  assert.equal(unknown.assessment.requirements, 'unverified');
+  assert.equal(unknown.formalRecommendation, false);
+});
+
+test('CPU 搭配参考按高刷和分辨率区分，缺少游戏指数时不推断', () => {
+  const normal = cpuBalanceTarget('2k', {}, 100);
+  assert.ok(cpuBalanceTarget('4k', {}, 100) < normal);
+  assert.ok(cpuBalanceTarget('1080p', { task: 'esports' }, 100) > normal);
+  assert.ok(cpuBalanceTarget('4k', { targetFps: 144 }, 100) > normal);
+  assert.equal(cpuBalanceTarget('2k', {}, undefined), null);
+  assert.equal(cpuBalanceTarget('creator', {}, 100), null);
+});
+
+test('锁定小机箱后首选塔过高时继续找有持续实测的矮塔，保留锁定 CPU', () => {
+  const items = makeCatalog();
+  const hot = by(items, 'CPU')[3];
+  const small = by(items, 'CASE')[1];
+  const compact = cooler(320, '矮塔实测', { heightMm: 145, thermalTests: test30(255, 'LGA1851') });
+  const locked = {
+    CPU: { name: hot.name, priceCents: price(hot), specs: hot.specs },
+    CASE: { name: small.name, priceCents: price(small), specs: { ...small.specs, maxCoolerHeightMm: 150, maxRadiatorMm: 240 } },
+  };
+  const plan = run([...items, compact], 16000, { locked }).plans.find(p => p.id === 'balanced');
+  assert.equal(pick(plan, 'COOLER')?.id, compact.id);
+  assert.ok(!plan.compatibility.checks.some(c => c.status === FAIL));
+});
+
+test('同插槽实测能覆盖需求时优先，功率不够或噪音超限时不能强行采用', () => {
+  const cpu = { socket: 'AM5' };
+  const specs = { thermalTests: [{ ...test30(180, 'AM5')[0], noiseDbA: 40 }, { ...test30(240, 'LGA1700')[0], noiseDbA: 30 }] };
+  assert.equal(coolingCapacity(specs, { cpu, requiredWatts: 160 }).watts, 180);
+  assert.equal(coolingCapacity(specs, { cpu, requiredWatts: 200 }).confidence, 'medium');
+  assert.equal(coolingCapacity(specs, { cpu, requiredWatts: 160, quiet: true }).watts, 240);
+});
+
+test('仅性价比策略下调超目标帧率收益，方案排序与解释使用同一目标', () => {
+  const a = { total: 900000, score: { total: 80, fpsSurplusPoints: 0 }, core: { value: 1 } };
+  const b = { total: 1000000, score: { total: 84, fpsSurplusPoints: 4 }, core: { value: 1.1 } };
+  for (const mode of ['value', 'balanced', 'performance']) {
+    const winner = selectBuild([a, b], mode, 'balanced', 1000000);
+    assert.equal(winner, mode === 'value' ? a : b);
+    assert.equal(winner === a, selectionValue(a, mode, 'balanced', 1000000) > selectionValue(b, mode, 'balanced', 1000000));
+  }
+});
+
+test('升级仅比较单件新增成本，锁定、同平台兼容性和最低提升有效', () => {
+  const items = makeCatalog();
+  const parts = Object.fromEntries(['CPU','GPU','MOTHERBOARD','SSD','RAM','CASE','PSU','COOLER'].map(slot => [slot, by(items, slot)[0].id]));
+  parts.CASE = by(items, 'CASE')[1].id; // B550 ATX 需要完整 ATX 机箱
+  const old = structuredClone(parts);
+  const extra = ram(750, 'DDR5', 96, 6000);
+  const similar = gpu(1000, '小幅提升', 'GeForce RTX 4060', 8, 41, 2600, 115, { pin8: 1, pin16: 0 });
+  const args = { parts, locked: ['CPU', 'SSD'], budgetCents: 100000 };
+  const result = upgradeOptions([...items, extra, similar], args);
+  assert.ok(result.options.some(o => o.slot === 'RAM' && o.value === 64));
+  assert.ok(result.options.every(o => o.slot === 'RAM' && o.item.specs.memoryType === 'DDR4' && o.totalCents <= args.budgetCents));
+  assert.deepEqual(parts, old);
+  assert.throws(() => upgradeOptions(items, { ...args, parts: { ...parts, GPU: parts.CPU } }), /槽位/);
+  assert.throws(() => upgradeOptions(items, { ...args, budgetCents: -1 }), /升级预算/);
+});
+
+function upgradeFixture() {
+  const items = makeCatalog();
+  const parts = Object.fromEntries(['CPU','GPU','MOTHERBOARD','SSD','RAM','CASE','PSU','COOLER'].map(slot => [slot, by(items, slot)[0].id]));
+  parts.CASE = by(items, 'CASE')[1].id;
+  return { items, parts };
+}
+
+test('跨平台联动保留原盘和机箱，按整套新增费用及独立收益比较', () => {
+  const { items, parts } = upgradeFixture();
+  const budgetCents = 1300000;
+  const { comparisons } = upgradeOptions(items, { parts, budgetCents });
+  const platform = comparisons.find(r => r.changes.MOTHERBOARD && !r.changes.GPU);
+  assert.ok(platform);
+  assert.equal(platform.changes.RAM.specs.memoryType, 'DDR5');
+  assert.equal(platform.changes.CPU.specs.socket, platform.changes.MOTHERBOARD.specs.socket);
+  assert.ok(comparisons.some(r => r.changes.GPU && r.changes.CPU && r.changes.MOTHERBOARD));
+  assert.ok(comparisons.some(r => r.changes.GPU && r.changes.PSU && !r.changes.CPU));
+  assert.ok(comparisons.some(r => r.changes.RAM && r.changes.SSD));
+  for (const r of comparisons) {
+    assert.ok(r.totalCents <= budgetCents);
+    assert.equal(r.totalCents, Object.values(r.changes).reduce((n, i) => n + price(i), 0) + r.extraCents);
+    const next = Object.fromEntries(Object.entries(parts).map(([slot,id]) => [slot, r.changes[slot] ?? items.find(i => i.id === id)]));
+    assert.equal(evaluateBuild(next).some(c => c.status === FAIL), false);
+    for (const g of r.gains) assert.equal(g.percent, Math.round((g.value / g.old - 1) * 1000) / 10);
+  }
+});
+
+test('锁定内存或主板阻止跨代，锁定电源阻止超功率显卡，预算不能只算 CPU', () => {
+  const { items, parts } = upgradeFixture();
+  for (const lock of ['RAM','MOTHERBOARD']) {
+    const { comparisons } = upgradeOptions(items, { parts, locked: [lock,'PSU'], budgetCents: 1200000 });
+    assert.ok(comparisons.every(r => !r.changes.CPU && !r.changes[lock] && !r.changes.PSU && (r.changes.GPU?.specs.recommendedPsuWatts ?? 0) <= 550));
+  }
+  const cheap = upgradeOptions(items, { parts, budgetCents: 289999 });
+  assert.ok(cheap.comparisons.every(r => !r.changes.CPU));
+});
+
+test('原装散热不能沿用到新 CPU，联动时必须计入兼容的散热器', () => {
+  const { items, parts } = upgradeFixture();
+  parts.COOLER = 'stock';
+  const { comparisons } = upgradeOptions(items, { parts, budgetCents: 800000 });
+  assert.ok(comparisons.some(r => r.changes.CPU && r.changes.COOLER));
+  assert.ok(comparisons.every(r => !r.changes.CPU || r.changes.COOLER));
+  assert.ok(upgradeOptions(items, { parts, locked: ['COOLER'], budgetCents: 800000 }).comparisons.every(r => !r.changes.CPU));
 });

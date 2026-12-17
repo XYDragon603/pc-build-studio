@@ -580,18 +580,25 @@ async function refreshPrices() {
  * 列表里出现、快照里还没有的型号才抓参数页并导入；每类最多 --limit 款（默认 30），控制请求数。
  * 已经抓过参数页但不适用的（如笔记本内存）参数页有缓存，再次遇到不会联网。
  */
-async function discoverModels() {
-  const store = new LocalStore();
+// 每次优先扫描新品第一页，首次运行同时读取默认列表。已有缓存继续按原深度更新。
+export function discoveryPages(counts, max = Infinity) {
+  return ['new', 'default', 'hot'].flatMap(order => {
+    const depth = Math.max(counts[order] ?? 0, order === 'hot' ? 0 : 1);
+    return Array.from({ length: Math.min(depth, max) }, (_, i) => ({ order, page: i + 1 }));
+  });
+}
+
+export async function discoverModels({ store = new LocalStore(), fetcher = fetchPage, categories = category === 'ALL' ? Object.keys(CATEGORIES) : [category], countPages = cachedListPages } = {}) {
   const snapshot = await store.read('zol-catalog.json', { items: [] });
   const byId = new Map(snapshot.items.map(item => [item.id, item]));
   // 看过但不适用的型号（笔记本 CPU / 内存 / 电源、显卡散热器等）记下来，下次直接跳过，
   // 不然每月都排在最前面占满名额，真正的新型号永远进不来
   const skipped = new Set(snapshot.skippedIds ?? []);
-  const categories = category === 'ALL' ? Object.keys(CATEGORIES) : [category];
   const perCategory = process.argv.includes('--limit') ? limit : 30;
   const fetchedAt = new Date().toISOString();
   const report = {};
   const added = [];
+  let failedPages = 0;
   let stopped = null;
   outer: for (const cat of categories) {
     const conf = CATEGORIES[cat];
@@ -599,19 +606,23 @@ async function discoverModels() {
     const r = report[cat] = { pages: 0, newListings: 0, imported: 0, excluded: 0, notApplicable: 0, missingParams: 0 };
     const fresh = [];
     const seen = new Set();
-    for (const order of ORDERS) for (let page = 1, pages = await cachedListPages(conf.slug, order); page <= pages; page++) {
+    const counts = {};
+    for (const order of ORDERS) counts[order] = await countPages(conf.slug, order);
+    const depth = process.argv.includes('--max-pages') ? maxPages : Infinity;
+    for (const { order, page } of discoveryPages(counts, depth)) {
       r.pages++;
       const { url, cacheName } = listPage(conf.slug, page, order);
       let result;
       try {
-        result = await fetchPage(url, cacheName, { refresh: true });
+        result = await fetcher(url, cacheName, { refresh: true });
       } catch (error) {
         if (!(error instanceof NetworkError || error instanceof Blocked)) throw error;
         stopped = error.message;
         break outer;
       }
-      if (!result.html) continue;
-      for (const listing of parseList(result.html)) {
+      const listings = result.html ? parseList(result.html) : [];
+      if (!listings.length) { failedPages++; continue; }
+      for (const listing of listings) {
         if (byId.has(`zol-${listing.zolId}`) || skipped.has(listing.zolId) || seen.has(listing.zolId)) continue;
         seen.add(listing.zolId);
         if (exclude?.test(listing.name)) { r.excluded++; continue; }
@@ -625,7 +636,7 @@ async function discoverModels() {
       if (used >= perCategory) break;
       let page;
       try {
-        page = await fetchPage(paramUrl(listing.zolId), `param-${listing.zolId}.html`);
+        page = await fetcher(paramUrl(listing.zolId), `param-${listing.zolId}.html`);
       } catch (error) {
         if (!(error instanceof NetworkError || error instanceof Blocked)) throw error;
         stopped = error.message;
@@ -645,9 +656,15 @@ async function discoverModels() {
     }
   }
   const items = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
-  await store.write('zol-catalog.json', { ...snapshot, items, skippedIds: [...skipped].sort(), discoveredAt: fetchedAt });
-  if (stopped) process.exitCode = 2;
-  console.log(JSON.stringify({ stopped, networkRequests, added: added.length, report, newModels: added }, null, 2));
+  if (added.length || skipped.size !== (snapshot.skippedIds?.length ?? 0) || (!stopped && !failedPages)) {
+    await store.write('zol-catalog.json', { ...snapshot, items, skippedIds: [...skipped].sort(),
+      ...(!stopped && !failedPages ? { discoveredAt: fetchedAt } : {}) });
+  }
+  const summary = { at: fetchedAt, added, stopped, failedPages, missing: Object.values(report).reduce((n, r) => n + r.missingParams, 0), report };
+  await store.write('zol-discovery.json', summary);
+  if (!cli) return summary;
+  if (stopped || failedPages) process.exitCode = 2;
+  console.log(JSON.stringify({ stopped, failedPages, networkRequests, added: added.length, report, newModels: added }, null, 2));
 }
 
 async function main() {

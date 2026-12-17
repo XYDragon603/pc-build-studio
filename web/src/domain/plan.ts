@@ -57,13 +57,7 @@ export function planToBuild(plan: PlanResult, budgetCents: number, scenarios: st
   }
   if (plan.igpu) b.slots.gpu = { locked: false, part: placeholder(INTEGRATED_GPU_NAME, '不配独立显卡') };
   if (plan.stockCooler) b.slots.cooler = { locked: false, part: placeholder(STOCK_COOLER_NAME, '盒装自带，无需另买') };
-  for (const cost of plan.additionalCosts ?? []) {
-    // 2.2.5：保存数量、单价、价格来源与估算区间；推荐生成的附件估算不标为用户手动报价
-    const range = cost.estimatedRangeCents?.length === 2 && cost.estimatedRangeCents.every(v => typeof v === 'number') ? cost.estimatedRangeCents as [number, number] : undefined;
-    b.custom.push({ id: cost.id.startsWith('custom-') ? cost.id : `custom-${cost.id}`, name: cost.name, spec: additionalCostSpec(cost), priceCents: cost.priceCents,
-      quantity: cost.quantity ?? 1, unitPriceCents: cost.unitPriceCents ?? null, origin: 'auto-accessory',
-      priceSource: cost.priceSource === 'user' ? 'manual' : 'estimate', ...(range ? { priceRangeCents: range } : {}) });
-  }
+  b.custom = accessoryParts(plan.additionalCosts);
   b.meta = planMeta(plan, budgetCents);
   return b;
 }
@@ -164,3 +158,15 @@ export function fitsBuild(slot: SlotId, specs: PartSpecs, b: Build): boolean {
 }
 
 export const itemImage = (item: CatalogItem) => item.imageUrl;
+
+export function accessoryParts(costs: PlanResult['additionalCosts']): Build['custom'] {
+  const out: Build['custom'] = [];
+  for (const cost of costs ?? []) {
+    // 2.2.5：保存数量、单价、价格来源与估算区间；推荐生成的附件估算不标为用户手动报价
+    const range = cost.estimatedRangeCents?.length === 2 && cost.estimatedRangeCents.every(v => typeof v === 'number') ? cost.estimatedRangeCents as [number, number] : undefined;
+    out.push({ id: cost.id.startsWith('custom-') ? cost.id : `custom-${cost.id}`, name: cost.name, spec: additionalCostSpec(cost), priceCents: cost.priceCents,
+      quantity: cost.quantity ?? 1, unitPriceCents: cost.unitPriceCents ?? null, origin: 'auto-accessory',
+      priceSource: cost.priceSource === 'user' ? 'manual' : 'estimate', ...(range ? { priceRangeCents: range } : {}) });
+  }
+  return out;
+}

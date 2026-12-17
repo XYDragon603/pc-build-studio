@@ -209,6 +209,8 @@ export interface CatalogItem {
 }
 
 export interface Performance {
+  referenceTest?: { card: string; boostMHz: number; driver: string; platform: string; publishedAt: string;
+    sourceUrl: string; scores: Record<string, number> };
   key: string;
   blender: { score: number; runs: number; api: string } | null;
   gaming: { index: number; label: string | null } | null;
@@ -247,7 +249,7 @@ export interface RecommendResult {
 
 /** POST /plans 返回的一套方案（省钱版 / 推荐版 / 进阶版） */
 export interface PlanResult extends RecommendResult {
-  corePerformance?: { metric: number | null; vram: number; proxy: string | null; benchmark?: { id: string; title?: string; unit: string; value: number; game?: string; sourceUrl: string } };
+  corePerformance?: { metric: number | null; vram: number; proxy: string | null; benchmark?: { p1Fps?: number; id: string; title?: string; unit: string; value: number; game?: string; sourceUrl: string } };
   unmetRequirements?: string[];
   assessment?: { budget: 'met' | 'over'; requirements: 'met' | 'unmet' | 'unverified'; physical: string; safety: string; confidence: string; needsConfirmation: boolean; blockingChecks: string[] };
   /** 2.3.0：CPU 与显卡搭配评估（只解释取舍，不改变选择） */
@@ -360,7 +362,30 @@ export type PublicDealsReport = {
   sources: { url: string; error?: string; cached?: boolean }[];
   rows: { id: string; title: string; shop: string; platform: string; label: string; publishedAt: string; url: string; model?: string; cents: number; caution: string }[];
 };
+export interface UpgradeComparison {
+  cheaperIndex?: number;
+  changes: Record<string, CatalogItem>;
+  gains: { p1Fps?: number; slot: string; old: number | null; value: number; percent: number | null; unit: string }[];
+  label: string; kind: string; totalCents: number; extraCents: number; blocked: boolean; warnings: string[];
+  extrasAdded: { name: string; priceCents: number }[];
+  additionalCosts: PlanResult['additionalCosts'];
+}
+
+export type UpgradeScores = Partial<Record<'p1Fps' | 'CPU' | 'GPU' | 'RAM' | 'SSD', number>>;
+export interface UpgradeResult {
+  current: { scores: UpgradeScores; prices: Record<string, number | null> };
+  historical?: boolean;
+  rebuild?: { scenario: string; totalCents: number; pending: boolean; blocked: boolean; stockCooler?: boolean;
+    scores: UpgradeScores; picks: { slot: string; name: string; priceCents: number }[] };
+  comparisons: UpgradeComparison[];
+  messages: string[];
+  options: { slot: string; item: CatalogItem; old: number | null; value: number; unit: string; label: string; totalCents: number; extraCents: number; blocked: boolean; warnings: string[] }[];
+}
+
 export const api = {
+  upgrades: (body: { compareNew?: boolean; scenario?: string; parts: Record<string, string>; locked: string[]; budgetCents: number; metric: string; benchmarkId?: string }) =>
+    call<UpgradeResult>('/upgrades', { method: 'POST', body, timeoutMs: 60000 }),
+  discovery: () => call<{ at: string; added: string[]; stopped: string | null; missing: number; failedPages: number } | null>('/catalog/discovery'),
   shopBatch: (platform: 'jd' | 'tmall') => call<ShopBatch>('/shop-batch?platform='+platform),
   shopOffers: (platform: 'jd' | 'tmall') => call<ShopOffer[]>('/shop-offers?platform='+platform),
   watchDeal: (model: string, cents: number | null) => call<PublicDealsReport>('/deals/watch', { method: 'POST', body: { model, cents } }),
@@ -373,7 +398,7 @@ export const api = {
     call<CollectionBatch>('/catalog/collection', { method: 'POST', body, timeoutMs: 25000 }),
   specHistory: (id: string) => call<{ item: CatalogItem; current: Correction | null; previous: Correction | null }>('/catalog/' + id + '/specs'),
   undoSpecs: (id: string, expected: string) => call<CatalogItem>('/catalog/' + id + '/specs?expected=' + encodeURIComponent(expected), { method: 'DELETE' }),
-  scenarioBenchmarks: () => call<{ cohorts: { id: string; task: string; title?: string; game?: string; quality?: string; model?: string; resolution?: string }[] }>('/performance/scenarios').then(r => r.cohorts),
+  scenarioBenchmarks: () => call<{ cohorts: { conditions: string; sourceUrl: string; frameSamples?: { model: string; average: number; low: number }[]; id: string; task: string; unit: string; title?: string; game?: string; quality?: string; model?: string; resolution?: string }[] }>('/performance/scenarios').then(r => r.cohorts),
   qualityReport: () => call<{ generatedAt: string; itemCount: number; issueCount: number; counts: Record<string, number>; issues: unknown[] }>('/catalog/quality-report'),
   correctSpecs: (id: string, input: { specs: object; sourceUrl?: string; measurement?: { method: string; measuredAt: string }; note?: string; expected?: string }) => call<CatalogItem>(`/catalog/${id}/specs`, { method: 'PUT', body: input }),
   health: () => call<Health>('/health', { timeoutMs: 4000 }),

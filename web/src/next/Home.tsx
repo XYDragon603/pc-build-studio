@@ -1,3 +1,4 @@
+import { FrameSamples, OnlineGameComparison, OnlineGameSamples } from './OnlineGameSamples';
 import { FileClock, Gamepad2, Loader2, MonitorPlay, Recycle, ShieldAlert, ShieldCheck, Sparkles, Tags, VolumeX, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, type PlanResult, type PriceMode, type RecommendationStrategy } from '../api/client';
@@ -77,7 +78,8 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
   const selectedTask = tasks[purpose].some(([id]) => id === task) ? task : tasks[purpose][0][0];
   const matchingBenchmarks = benchmarks.filter(b => b.task === selectedTask);
   const selectedBenchmark = matchingBenchmarks.find(b => b.id === benchmarkId);
-  const workload = { task: selectedTask, ...(selectedBenchmark ? { benchmarkId: selectedBenchmark.id } : {}), ...(purpose === '1080p' ? { game: selectedBenchmark?.game ?? game, quality: selectedBenchmark?.quality ?? quality, ...(Number(fps) > 0 ? { targetFps: Number(fps) } : {}) } : {}), ...(purpose === 'creator' ? { material } : {}), ...(purpose === 'ai' ? { model: selectedBenchmark?.model ?? model, ...(Number(minVram) > 0 ? { minVramGB: Number(minVram) } : {}) } : {}), ...(Number(minRam) > 0 ? { minRamGB: Number(minRam) } : {}), ...(Number(minSsd) > 0 ? { minSsdGB: Number(minSsd) } : {}) };
+  const showFps = purpose === '1080p' || selectedBenchmark?.unit === 'fps-average';
+  const workload = { task: selectedTask, ...(selectedBenchmark ? { benchmarkId: selectedBenchmark.id } : {}), ...(purpose === '1080p' ? { game: selectedBenchmark?.game ?? game, quality: selectedBenchmark?.quality ?? quality } : {}), ...(showFps && Number(fps) > 0 ? { targetFps: Number(fps) } : {}), ...(purpose === 'creator' ? { material } : {}), ...(purpose === 'ai' ? { model: selectedBenchmark?.model ?? model, ...(Number(minVram) > 0 ? { minVramGB: Number(minVram) } : {}) } : {}), ...(Number(minRam) > 0 ? { minRamGB: Number(minRam) } : {}), ...(Number(minSsd) > 0 ? { minSsdGB: Number(minSsd) } : {}) };
 
   const textBudget = (value: string) => {
     const n = Math.round(Number(value.replace(/[^\d]/g, '')));
@@ -135,22 +137,24 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
           <Gamepad2 size={22} aria-hidden />
           <label htmlFor="nx-purpose">
             <span>使用场景</span>
-            <select id="nx-purpose" value={purpose} title={PURPOSES.find(p => p.id === purpose)?.hint} onChange={e => onPurpose(e.target.value as Purpose)}>
+            <select id="nx-purpose" value={purpose} title={PURPOSES.find(p => p.id === purpose)?.hint} onChange={e => { onPurpose(e.target.value as Purpose); setTask(''); setBenchmarkId(''); setFps(''); }}>
               {PURPOSES.map(p => <option key={p.id} value={p.id} title={p.hint}>{p.label}</option>)}
             </select>
           </label>
         </div>
-        <div className="nx-ask-field"><label>细分任务<select value={selectedTask} onChange={e => setTask(e.target.value)}>{tasks[purpose].map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label></div>
+        <div className="nx-ask-field"><label>细分任务<select value={selectedTask} onChange={e => { setTask(e.target.value); setBenchmarkId(''); setFps(''); }}>{tasks[purpose].map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label></div>
         {purpose === '1080p' && <>
           <div className="nx-ask-field"><label>具体游戏<input value={selectedBenchmark?.game ?? game} readOnly={Boolean(selectedBenchmark?.game)} onChange={e => setGame(e.target.value)} maxLength={100} placeholder="例如 CS2" /></label></div>
-          <div className="nx-ask-field"><label>目标帧率<input type="number" min={1} max={1000} value={fps} onChange={e => setFps(e.target.value)} placeholder="例如 144" /></label></div>
-          <div className="nx-ask-field"><label>画质<select value={selectedBenchmark?.quality ?? quality} disabled={Boolean(selectedBenchmark?.quality)} onChange={e => setQuality(e.target.value)}>{['低', '中等', '高', '最高'].map(v => <option key={v}>{v}</option>)}</select></label></div>
+          <div className="nx-ask-field"><label>画质<select value={selectedBenchmark?.quality ?? quality} disabled={Boolean(selectedBenchmark?.quality)} onChange={e => setQuality(e.target.value)}>{Array.from(new Set(['低', '中等', '高', '最高', ...(selectedBenchmark?.quality ? [selectedBenchmark.quality] : [])])).map(v => <option key={v}>{v}</option>)}</select></label></div>
         </>}
         <div className="nx-ask-field"><label>推荐策略<select value={strategy} onChange={e => setStrategy(e.target.value as RecommendationStrategy)}><option value="value">性价比优先</option><option value="balanced">均衡推荐</option><option value="performance">预算内性能优先</option></select></label></div>
-        {matchingBenchmarks.length > 0 && <div className="nx-ask-field"><label>对照实测<select value={selectedBenchmark?.id ?? ''} onChange={e => setBenchmarkId(e.target.value)}>
+        {matchingBenchmarks.length > 0 && <div className="nx-ask-field"><label>对照实测<select value={selectedBenchmark?.id ?? ''} onChange={e => { setBenchmarkId(e.target.value); setFps(''); }}>
           <option value="">通用性能参考</option>
           {matchingBenchmarks.map(b => <option key={b.id} value={b.id}>{b.title ?? b.game ?? b.id}</option>)}
         </select></label></div>}
+        {!!selectedBenchmark?.frameSamples?.length && <FrameSamples rows={selectedBenchmark.frameSamples}
+          conditions={selectedBenchmark.conditions} sourceUrl={selectedBenchmark.sourceUrl} />}
+        {showFps && <div className="nx-ask-field"><label>目标帧率<input type="number" min={1} max={1000} value={fps} onChange={e => setFps(e.target.value)} placeholder="例如 144" /></label></div>}
         {purpose === 'ai' && <>
           <div className="nx-ask-field"><label>模型<input value={selectedBenchmark?.model ?? model} readOnly={Boolean(selectedBenchmark?.model)} maxLength={100} onChange={e => setModel(e.target.value)} /></label></div>
           <div className="nx-ask-field"><label>最低显存 GB<input type="number" min={1} max={512} value={minVram} onChange={e => setMinVram(e.target.value)} /></label></div>
@@ -200,6 +204,8 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
           <p><strong>{STRATEGY_HINTS[strategy][0]}</strong>：{STRATEGY_HINTS[strategy][1]}</p>
           {TASK_HINTS[selectedTask] && <p><strong>{tasks[purpose].find(([id]) => id === selectedTask)?.[1]}</strong>：{TASK_HINTS[selectedTask]}</p>}
           {matchingBenchmarks.length > 0 && <p><strong>对照实测</strong>：{selectedBenchmark ? `按“${selectedBenchmark.title ?? selectedBenchmark.game ?? selectedBenchmark.id}”的同条件实测比较显卡，没有这项实测的显卡不参与比较。` : '“通用性能参考”用综合性能指数比较；选一项实测后改按该测试的实测成绩比较（只收录了少数游戏和软件）。'}</p>}
+          {(purpose === '1080p' || purpose === 'game') && <OnlineGameComparison />}
+          {purpose === 'game' && <OnlineGameSamples />}
           <details className="nx-ask-help"><summary>这些选项是什么意思？</summary><dl>{OPTION_HELP.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details>
         </div>
         <div className="nx-ask-actions">

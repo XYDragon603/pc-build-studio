@@ -17,7 +17,7 @@
 //   Blender    Blender Open Data（CC0），中位数，≥3 次提交
 //   显存、功耗  目录规格（ZOL 参数页 / BuildCores）
 
-export const SCORING_VERSION = '2.2.6';
+export const SCORING_VERSION = '2.2.7';
 export const SOFTWARE_VERSION = '2.3.0-rc.3';
 
 const W = (gpu, cpu, memory, storage, quality, noise, trust) => ({ gpu: gpu * .9, cpu: cpu * .9, memory: memory * .9, storage: storage * .9, quality: quality * .9, noise: noise * .9, trust: trust * .9, balance: .06, upgrade: .04 });
@@ -74,6 +74,15 @@ export const MIN_REQUIREMENTS = {
  * 每差 1 点扣 penalty 分。避免为了堆显卡把 CPU 降到拖后腿。
  */
 export const CPU_BALANCE = { base: 40, perGpu: 0.4, penalty: 0.4 };
+
+// 游戏指数的搭配启发式。只调整显卡相关部分，不据此推算整机 FPS。
+export function cpuBalanceTarget(key, workload, gpuIndex) {
+  if (!['1080p', '2k', '4k'].includes(key) || !(gpuIndex > 0)) return null;
+  const highRefresh = workload.targetFps >= 144 ||
+    (!workload.targetFps && ['esports', 'highRefresh2k'].includes(workload.task));
+  const factor = highRefresh ? 1.2 : key === '4k' ? 0.75 : 1;
+  return CPU_BALANCE.base + CPU_BALANCE.perGpu * gpuIndex * factor;
+}
 
 /** 上一代产品（priceFlags 含 legacy）每件扣的可信度分（0–1 标度） */
 export const LEGACY_TRUST_PENALTY = 0.05;

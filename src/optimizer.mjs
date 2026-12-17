@@ -12,7 +12,7 @@
 import { psuConnectors } from './compat-rules.mjs';
 import { biosSupport, cpuHasIgpu, CONDITIONAL, evaluateBuild, FAIL, gpuPowerCheck, NOT_APPLICABLE, overallStatus, PASS, powerEstimate, UNKNOWN } from './compat-rules.mjs';
 import { cpuKey } from './perfkeys.mjs';
-import { CPU_BALANCE, LEGACY_TRUST_PENALTY, MIN_REQUIREMENTS, QUIET_NOISE_WEIGHT, SCORING_PROFILES, SCORING_VERSION, SOFTWARE_VERSION } from './scoring-profiles.mjs';
+import { CPU_BALANCE, cpuBalanceTarget, LEGACY_TRUST_PENALTY, MIN_REQUIREMENTS, QUIET_NOISE_WEIGHT, SCORING_PROFILES, SCORING_VERSION, SOFTWARE_VERSION } from './scoring-profiles.mjs';
 import { createHash } from 'node:crypto';
 import { boardCaseStatus, boardFormat, gpuPowerWatts, supportedBoardFormats, sustainedPower, stockCooler } from './hardware-specs.mjs';
 /** 原装散热是否按零售料号逐条确认（stockCoolerRetailSkus 命中所购 SKU）；仅凭“盒装”字样不算确认 */
@@ -335,25 +335,28 @@ function makeCompleter(items, { igpu, quiet, locked, workload = {}, diagnostics,
 
   /** 散热：按 CPU 持续功耗要求散热能力；合格风冷可参与；AMD 盒装非 X 型号低预算可用原装散热 */
   function cooler(cpu, board) {
-    if (locked.COOLER) return locked.COOLER;
+    if (locked.COOLER) return [locked.COOLER];
     const peak = sustainedPower(cpu.specs, board?.specs, workload);
     const stockOk = !quiet && peak > 0 && peak <= 95 && stockCooler(cpu);
     const key = `cooler|${cpu.id}|${peak}|${quiet}|${stockOk}`;
     return cached(key, () => {
-      if (stockOk) return 'STOCK';
+      if (stockOk) return ['STOCK'];
       const fits = coolers.filter(c => { const fit = evaluateBuild({ CPU: { specs: { socket: cpu.specs.socket } }, COOLER: { specs: c.specs } }).find(x => x.id === 'coolerSocket')?.status === PASS; if (!fit) rejected(c, 'specification', `没有确认支持 CPU 插槽 ${cpu.specs.socket}`); return fit; });
       // 2.2.2：按散热证据选（thermal-evidence.mjs），不再按塔高 / 冷排尺寸推断能力。
       //   第一优先：证据覆盖持续负载（实测 / ≤200W 的厂商标称 / 低功耗工程判断）里最便宜的；
       //   都覆盖不了：选证据覆盖功率最高的（降功耗运行条件最宽），同等再比价格；检查结果为关键待核实。
       const watts = peak ?? 0;
-      const graded = fits.map(c => ({ c, cap: coolingCapacity(c.specs, { cpu: cpu.specs, quiet, maxNoiseDbA: workload.maxNoiseDbA ?? 35 }) }));
+      const graded = fits.map(c => ({ c, cap: coolingCapacity(c.specs, { cpu: cpu.specs, requiredWatts: watts, quiet, maxNoiseDbA: workload.maxNoiseDbA ?? 35 }) }));
       const covering = graded.filter(x => capacityCovers(x.cap, watts));
       for (const x of graded.filter(x => !covering.includes(x))) rejected(x.c, 'quality', `散热证据（${x.cap.level}，${x.cap.watts}W）不覆盖 ${watts || '未知'}W 持续负载`);
       const evidenceRank = l => ({ measured: 0, vendor_rating: 1, engineering: 2, stock: 2, none: 3 })[l] ?? 3;
       // 安装尺寸未知（风冷无高度、水冷无冷排尺寸）会让机箱的安装检查成为阻断项：同样覆盖负载时优先尺寸已知的
       const dimsUnknown = c => (c.specs.radiatorSizeMm ? 0 : c.specs.heightMm ? 0 : 1);
-      if (covering.length) return covering.sort((a, b) => dimsUnknown(a.c) - dimsUnknown(b.c) || price(a.c) - price(b.c) || evidenceRank(a.cap.level) - evidenceRank(b.cap.level) || a.c.id.localeCompare(b.c.id))[0].c;
-      return graded.sort((a, b) => powerLimitValue(b.cap) - powerLimitValue(a.cap) || price(a.c) - price(b.c) || a.c.id.localeCompare(b.c.id))[0]?.c ?? null;
+      const byFit = (a, b) => dimsUnknown(a.c) - dimsUnknown(b.c) || price(a.c) - price(b.c) ||
+        evidenceRank(a.cap.level) - evidenceRank(b.cap.level) || a.c.id.localeCompare(b.c.id);
+      const fallback = graded.filter(x => !covering.includes(x))
+        .sort((a, b) => powerLimitValue(b.cap) - powerLimitValue(a.cap) || byFit(a, b));
+      return [...covering.sort(byFit), ...fallback].map(x => x.c);
     });
   }
 
@@ -482,14 +485,18 @@ function precomputeOuterScore(b, env) {
   parts.quality = (psuQuality(b.psu.specs) + boardQuality(b.board) + evidenceScore('cpuCooling') + evidenceScore('caseAirflow')) / 4;
   const noise = b.case.specs.thermalTests?.find(t => t.kind === 'measured' && t.sourceUrl && t.cpuWatts >= sustainedPower(b.cpu.specs, b.board.specs, workload) && t.gpuWatts >= (b.gpu?.specs.boardPowerWatts ?? b.gpu?.specs.tdpWatts ?? 0) && t.noiseDbA != null);
   parts.noise = noise ? clamp((50 - noise.noiseDbA) / 25) : 0;
-  parts.balance = b.gpu && b.cpu.performance?.gaming ? clamp(b.cpu.performance.gaming.index / (CPU_BALANCE.base + CPU_BALANCE.perGpu * (b.gpu.performance?.gaming?.index ?? 0))) : .3;
+  const cpuTarget = cpuBalanceTarget(key, workload, b.gpu?.performance?.gaming?.index);
+  const known = cpuTarget != null && cm > 0;
+  // 非游戏场景沿用原有平台均衡分，游戏帧率目标只影响游戏评分。
+  const platformTarget = CPU_BALANCE.base + CPU_BALANCE.perGpu * (b.gpu?.performance?.gaming?.index ?? 0);
+  parts.balance = env.gaming ? (known ? clamp(cm / cpuTarget) : .3)
+    : b.gpu && b.cpu.performance?.gaming ? clamp(b.cpu.performance.gaming.index / platformTarget) : .3;
   const baseUpgrade = ((b.board.specs.m2Slots ?? 0) > 1 ? .3 : 0) + (['AM5', 'LGA1851'].includes(up(b.board.specs.socket)) ? .4 : 0);
   const boardMemSlots = b.board.specs.memorySlots ?? 0;
-  let bottleneck = 0;
-  if (profile.cpuMetric === 'gaming' && b.gpu?.performance?.gaming && cm != null) {
-    const need = CPU_BALANCE.base + CPU_BALANCE.perGpu * b.gpu.performance.gaming.index;
-    bottleneck = Math.max(0, need - cm) * CPU_BALANCE.penalty;
-  }
+  const bottleneck = known ? Math.max(0, cpuTarget - cm) * CPU_BALANCE.penalty : 0;
+  // 仅对达到指定平均帧率后的 GPU 分数计算边际收益，保留原始评分。
+  const surplus = measuredScenario?.unit === 'fps-average' && workload.targetFps
+    ? Math.max(0, parts.gpu - workload.targetFps / (workload.targetFps + (measuredScenario.reference ?? 20))) : 0;
   const baseItems = [b.cpu, b.gpu, b.board, b.psu, b.case, b.cooler === 'STOCK' ? null : b.cooler].filter(Boolean);
   const baseConfSum = baseItems.reduce((s, i) => s + (CONF[i.priceConfidence] ?? .3), 0);
   const baseLegacy = baseItems.filter(i => i.priceFlags?.includes('legacy')).length;
@@ -502,7 +509,7 @@ function precomputeOuterScore(b, env) {
     gpu: Math.round(parts.gpu * 100), cpu: Math.round(parts.cpu * 100), quality: Math.round(parts.quality * 100),
     noise: Math.round(parts.noise * 100), balance: Math.round(parts.balance * 100),
   };
-  return { fixedScoreParts, baseUpgrade, boardMemSlots, bottleneck: Math.round(bottleneck * 10) / 10, baseConfSum, baseItemCount: baseItems.length + 2, baseLegacy, proxy, proxyCap, coreDim, fixedWeighted, performanceBasis };
+  return { fixedScoreParts, fpsSurplusPoints: 100 * env.w.gpu * surplus, cpuTarget, baseUpgrade, boardMemSlots, bottleneck: Math.round(bottleneck * 10) / 10, baseConfSum, baseItemCount: baseItems.length + 2, baseLegacy, proxy, proxyCap, coreDim, fixedWeighted, performanceBasis };
 }
 
 function fastScoreBuild(b, env, outer, checkCounts) {
@@ -521,7 +528,7 @@ function fastScoreBuild(b, env, outer, checkCounts) {
   const uScore = Math.round(upgrade * 100);
   const tScore = Math.round(trust * 100);
   return {
-    total: Math.round(total * 10) / 10, bottleneck: outer.bottleneck,
+    total: Math.round(total * 10) / 10, bottleneck: outer.bottleneck, cpuTarget: outer.cpuTarget, fpsSurplusPoints: outer.fpsSurplusPoints,
     scope: key, workload: workload.task, performanceBasis: outer.performanceBasis, confidence: outer.proxy ? 'low' : 'medium',
     dimensions: { core: outer.coreDim, balance: outer.fixedScoreParts.balance, memoryStorage: Math.round((memory + storage) * 50), reliability: outer.fixedScoreParts.quality, upgrade: uScore, noiseEfficiency: outer.fixedScoreParts.noise, trust: tScore },
     parts: { ...outer.fixedScoreParts, memory: mScore, storage: sScore, upgrade: uScore, trust: tScore },
@@ -634,11 +641,19 @@ export function enumerateBuilds(items, { scenarios = [], locked: lockedInput = {
         const base = price(cpu) + price(board) + (gpu ? price(gpu) : 0);
         if (base > maxCostCents) { stats.rejectedBudget++; continue; }
         const completer = completers[igpu];
-        const cool = completer.cooler(cpu, board);
-        if (cool === null) { stats.incomplete++; continue; }
         const psu = completer.psu(cpu, gpu);
         if (!psu) { stats.incomplete++; continue; }
-        const pc = completer.pcCase(cpu, board, gpu, cool, psu);
+        // 首选散热器装不下时，保留 CPU、主板和显卡组合，按证据顺序继续尝试。
+        let cool, pc;
+        for (const candidate of completer.cooler(cpu, board)) {
+          const box = completer.pcCase(cpu, board, gpu, candidate, psu);
+          if (!box) continue;
+          if (locked.CASE && completer.baseChecksFor(cpu, board, gpu, candidate, psu, box)
+            .some(c => c.status === FAIL && ['coolerHeight', 'radiator', 'radiatorLayout'].includes(c.id))) continue;
+          cool = candidate;
+          pc = box;
+          break;
+        }
         if (!pc) { stats.incomplete++; continue; }
         // 2.2.2：必需附件（机箱风扇、电源支架）按 accessories.mjs 计入完整总价；选件、预算、兼容说明、导出共用
         const acc = completer.accessories(cpu, board, gpu, psu, pc, cool);
@@ -858,7 +873,7 @@ function powerLimitPlan(b, rebuild, workload, profile) {
  * 三档方案。返回结构与原 recommendPlans 一致（picks / totalCents / notes / compatibility / budget …），另加 score 与升级说明。
  * maxOverPercent：null 不限（尽量不超本档目标，放不下时取最便宜的可行配置并标出）；0 严格；其他为允许超出的比例。
  */
-export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPercent = null, tierRatios = { save: .8, balanced: 1, plus: 1.2 }, locked = {}, workload: workloadInput = {}, peripherals = [], strategy = 'balanced', allowUsed = false, allowModified = false, accessoryPricing = {} }) {
+export function optimizePlans(allItems, { budgetCents, exactBudget = false, scenarios = [], maxOverPercent = null, tierRatios = { save: .8, balanced: 1, plus: 1.2 }, locked = {}, workload: workloadInput = {}, peripherals = [], strategy = 'balanced', allowUsed = false, allowModified = false, accessoryPricing = {} }) {
   if (!STRATEGIES.includes(strategy)) throw new Error('未知推荐策略');
   // 商品状态过滤（2.2.1）：默认只用全新商品；二手 / 翻新需 allowUsed，改装 / 工程样品需 allowModified，状态未知（规格存疑）不进自动推荐
   const statusOf = i => i.productStatus ?? productStatus(i).status;
@@ -873,7 +888,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
   const office = key === 'office';
   const gaming = ['2k', '4k', '1080p'].includes(key);
   const tiers = Object.entries(tierRatios).map(([id, ratio]) => {
-    const target = Math.round(budgetCents * ratio / 10000) * 10000;
+    const target = exactBudget ? Math.round(budgetCents * ratio) : Math.round(budgetCents * ratio / 10000) * 10000;
     return { id, label: TIER_LABELS[id] ?? id, target, limit: maxOverPercent == null ? Infinity : Math.floor(target * (1 + maxOverPercent / 100)) };
   });
   const maxTarget = Math.max(...tiers.map(t => t.target));
@@ -921,13 +936,18 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     const minRam = Math.max(workload.minRamGB ?? 0, req.ramGB?.(t.target) ?? 0);
     const minSsd = workload.minSsdGB ?? req.ssdGB ?? 0;
     const ssdFloor = workload.minSsdGB ?? minSsd * 0.93;
-    const unmet = b => [
-      req.gpuGaming && !b.igpu && (b.gpu?.performance?.gaming?.index ?? 0) < req.gpuGaming && `显卡 2K 游戏指数 ≥ ${req.gpuGaming}`,
+    // 电竞专项有对应组时按该游戏的实测比较，不再用通用 2K 大作门槛淘汰入门卡。
+    const genericFloor = b => workload.task === 'highRefresh2k' && b.benchmark?.unit === 'fps-average' ? 0 : req.gpuGaming;
+    const hardwareGaps = b => [
+      genericFloor(b) && !b.igpu && (b.gpu?.performance?.gaming?.index ?? 0) < req.gpuGaming && `显卡 2K 游戏指数 ≥ ${req.gpuGaming}`,
       req.gpuGaming && b.igpu && `需要独立显卡`,
       req.discreteGpu && b.igpu && '需要独立显卡（具体游戏目标帧率须实测）',
       minVram > (b.gpu?.specs.capacityGB ?? 0) && `显存 ≥ ${minVram}GB`,
       (b.ram.specs.capacityGB ?? 0) < minRam && `内存 ≥ ${minRam}GB`,
       minSsd && (b.ssd.specs.capacityGB ?? 0) < ssdFloor && `硬盘 ≥ ${minSsd >= 1000 ? `${minSsd / 1000}TB` : `${minSsd}GB`}`,
+    ].filter(Boolean);
+    const unmet = b => [
+      ...hardwareGaps(b),
       workload.targetFps && b.benchmark?.unit === 'fps-average' && b.benchmark.value < workload.targetFps && `同测试组平均 FPS ≥ ${workload.targetFps}`,
     ].filter(Boolean);
     if (!pool.length) {
@@ -960,13 +980,13 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     }
     // 游戏用途：有独显能放下时不考虑核显
     if (gaming && pool.some(b => !b.igpu)) pool = pool.filter(b => !b.igpu);
-    const meeting = pool.filter(b => unmet(b).length === 0);
+    const meeting = pool.filter(b => hardwareGaps(b).length === 0);
 
     if (meeting.length) pool = meeting;
     else {
       // Bottleneck first: minimizing demand shortfall precedes optional CPU,
       // RAM or board luxuries, rather than hiding the missing core experience.
-      const deficit = b => (req.gpuGaming ? Math.max(0, 1 - (b.gpu?.performance?.gaming?.index ?? 0) / req.gpuGaming) * 3 : 0)
+      const deficit = b => (genericFloor(b) ? Math.max(0, 1 - (b.gpu?.performance?.gaming?.index ?? 0) / req.gpuGaming) * 3 : 0)
         + (minVram ? Math.max(0, 1 - (b.gpu?.specs.capacityGB ?? 0) / minVram) * 3 : 0)
         + (minRam ? Math.max(0, 1 - (b.ram.specs.capacityGB ?? 0) / minRam) : 0) + (req.discreteGpu && b.igpu ? 3 : 0)
         + (minSsd ? Math.max(0, 1 - (b.ssd.specs.capacityGB ?? 0) / (ssdFloor)) * 0.5 : 0);
@@ -975,7 +995,15 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     }
     search.requirements = Map.groupBy(pool, b => b.gpu?.id);
     const comparable = pool.filter(b => b.benchmark);
-    if (comparable.length) pool = comparable;
+    // 先保证硬件下限，再在同组实测中比较帧率。缺少成绩不能胜过实测未达标的组合。
+    if (comparable.length) {
+      pool = comparable;
+      if (workload.targetFps && comparable[0].benchmark.unit === 'fps-average') {
+        const bestFps = comparable.reduce((max, b) => Math.max(max, b.benchmark.value), 0);
+        const floor = Math.min(workload.targetFps, bestFps);
+        pool = comparable.filter(b => b.benchmark.value >= floor);
+      }
+    }
     search.benchmark = comparable.length ? Map.groupBy(pool, b => b.gpu?.id) : search.requirements;
     // 2.2.1：取消“有无阻断项的组合就只在无阻断项里选”的硬过滤。2.2.0 中机箱缺少显卡高度 / 厚度 / 电源长度等
     // 字段（覆盖率 0%），显卡 ≥250W 的整机全部带阻断项，被一律剔除，高预算只能选到 5060 Ti / RX 9070。
@@ -1004,6 +1032,7 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
       const alternatives = pool.filter(b => (b.gpu?.id ?? null) === (best.gpu?.id ?? null) && b.igpu === best.igpu && b.cpu.id !== best.cpu.id
         && b.total < best.total && coreOf(b) >= coreOf(best) * (1 - CPU_GUARD_CORE_LOSS)
         // 只回退一档：替代 CPU 自身性能指标不低于原 CPU 的 75%，不换到上一代平台，主板 PCIe 代数不降
+        && b.score.bottleneck <= best.score.bottleneck
         && (cpuMetricOf(b.cpu) ?? 0) >= (cpuMetricOf(best.cpu) ?? 0) * CPU_GUARD_MIN_CPU_RATIO
         && (!b.cpu.priceFlags?.includes('legacy') || best.cpu.priceFlags?.includes('legacy')) && (!b.board.priceFlags?.includes('legacy') || best.board.priceFlags?.includes('legacy'))
         && (b.board.specs.pcieGen ?? 0) >= (best.board.specs.pcieGen ?? 0)
@@ -1080,7 +1109,9 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     }
     search.winner = best;
     // 2.3.0：CPU 与显卡搭配评估（只解释取舍，不改变选择）：本档预算内、满足用途要求的组合中，把预算挪给 CPU / 显卡各会怎样
-    const pairing = assessPairing({ best, pool: (within.some(b => !unmet(b).length) ? within.filter(b => !unmet(b).length) : within), profile, key, objective: b => selectionValue(b, strategy, t.id, t.target), finalists: new Set(pool), gaps: evidenceGaps });
+    const sameGroup = workload.benchmarkId ? within.filter(b => b.benchmark?.id === best.benchmark?.id) : within;
+    const qualifiedPairs = sameGroup.filter(b => !unmet(b).length);
+    const pairing = assessPairing({ best, pool: qualifiedPairs.length ? qualifiedPairs : sameGroup, profile, key, objective: b => selectionValue(b, strategy, t.id, t.target), finalists: new Set(pool), gaps: evidenceGaps });
     const notes = [];
     let sameAs;
     // 分别搜索各档，只有独立选出的结果相同才复用提示。
@@ -1134,12 +1165,26 @@ export function optimizePlans(allItems, { budgetCents, scenarios = [], maxOverPe
     const plan = toPlan(best, profile, workload);
     const cpuPerfMissing = cpuMetric(profile)(best.cpu) == null;
     if (cpuPerfMissing) notes.push(`CPU（${best.cpu.name}）缺少${profile.cpuMetric === 'gaming' ? '游戏指数' : '多核跑分'}，作为低预算兜底候选入选；性能无法比较，需核实是否满足使用需求。`);
-    const scenarioEvidenceMissing = ((workload.targetFps || workload.benchmarkId || ['4k', 'ai', 'creator'].includes(key)) && !best.benchmark) || cpuPerfMissing;
+    const scenarioEvidenceMissing = best.benchmark?.historical === true || (workload.targetFps && best.benchmark?.unit !== 'fps-average') || ((workload.targetFps || workload.benchmarkId || ['4k', 'ai', 'creator'].includes(key)) && !best.benchmark) || cpuPerfMissing;
     const recommendationStatus = best.total > t.target ? 'over_budget_alternative' : unmet(best).length ? 'degraded' : plan.compatibility.overall === UNKNOWN || scenarioEvidenceMissing ? 'verification_required' : plan.compatibility.overall === CONDITIONAL ? 'conditional' : 'feasible';
+    if (gaming && best.gpu) {
+      const index = best.cpu.performance?.gaming?.index;
+      if (!index || !best.score.cpuTarget) notes.push('CPU 或显卡游戏指数缺失，无法判断 CPU 瓶颈风险。');
+      else if (index < best.score.cpuTarget) notes.push(`CPU 瓶颈风险：游戏指数 ${index} 低于当前搭配参考值 ${best.score.cpuTarget.toFixed(1)}。这是按分辨率与帧率需求估算的风险，不能据此推算掉帧比例。`);
+      if (strategy === 'value' && best.score.fpsSurplusPoints > 0) notes.push('性价比优先：实测平均帧率超出目标的部分按四分之一权重计入排序，减少为用不到的帧率加价。');
+    }
     if (pairing) notes.push(`CPU 与显卡搭配：${pairing.summary}。`);
     notes.push(`性能依据：${plan.score.performanceBasis}；可信度 ${plan.score.confidence}，只可在相同场景与评分版本内比较。`);
+    if (best.benchmark?.historical) notes.push('历史海外版本仅供旧机对照，当前国服表现待核实。购买前请复查新版测试和老型号库存价。');
     if (best.benchmark) notes.push(`指定测试组 ${best.benchmark.title ?? best.benchmark.game ?? best.benchmark.id}，${best.benchmark.value} ${best.benchmark.unit}。测试条件 ${best.benchmark.conditions}。来源 ${best.benchmark.sourceUrl}`);
     else if (workload.targetFps) notes.push(`${workload.game || '所选游戏'} / ${workload.quality || '未指定画质'}目标 ${workload.targetFps} FPS 缺少匹配测试组，结果待核实。`);
+    if (workload.targetFps && best.benchmark?.unit === 'fps-average') {
+      const gap = workload.targetFps - best.benchmark.value;
+      if (gap <= 0 && -gap < workload.targetFps * 0.05) notes.push('实测平均帧率高出目标不足 5%，余量较小。平均值不能保证最低帧率，建议核对低帧表现。');
+      notes.push(`同组平均 ${best.benchmark.value} FPS，${gap > 0 ? '距目标还差 ' + Number(gap.toFixed(2)) + ' FPS' : '达到目标 ' + workload.targetFps + ' FPS'}。成绩来自评测平台，实际装机帧率受 CPU 等配置影响。`);
+    } else if (workload.benchmarkId && !workload.targetFps && !best.benchmark) {
+      notes.push('该配置缺少指定测试组成绩，通用性能参考无法确认此任务表现。');
+    }
     plans.push({ id: t.id, label: t.label, targetCents: t.target, budget: budget(best), budgetCents: t.target, lockedCents: Object.values(locked).reduce((sum, p) => sum + (p.priceCents ?? 0), 0),
       ...plan, strategy, corePerformance: best.checks.find(c => c.id === 'cpuCooling')?.blocking ? { ...best.core, conditional: 'CPU 散热证据不足：满功耗性能以散热满足为前提，未确认' } : best.core, tradeoffs: tierTradeoffs.get(t.id) ?? null,
       // 2.2.2：预算按含必需附件的完整总价判断；附件价格为估算 / 未知时不标为无条件满足

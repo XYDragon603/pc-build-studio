@@ -26,6 +26,21 @@ async function step(name, path, { method = 'GET', body, expect = 200, check = ()
 }
 
 await step('健康检查', '/health', { check: d => (d?.ok === false ? 'not ok' : null) });
+for (const [scenario, task, benchmarkId, budgetCents] of [
+  ['2k', 'raster', 'cb-2026-cp2077-1440p-raster-quality', 1300000],
+  ['4k', 'native4k', 'cb-2026-bf6-4k-native', 1800000],
+]) {
+  await step('游戏实测 ' + scenario + ' 超出同组最高帧率', '/plans', {
+    method: 'POST', body: { budgetCents, scenarios: [scenario], maxOverPercent: 0, workload: { task, benchmarkId, targetFps: 240 } },
+    check: data => {
+      const plan = data?.plans?.find(p => p.id === 'balanced');
+      const result = plan?.corePerformance?.benchmark;
+      if (result?.id !== benchmarkId || result.unit !== 'fps-average' || !(result.value < 240)) return '缺少对应测试组的平均帧率';
+      if (plan.totalCents > budgetCents || plan.assessment?.requirements !== 'unmet' || plan.formalRecommendation) return '预算或帧率缺口判断错误';
+      return null;
+    },
+  });
+}
 const cat = await step('配件库：国内目录（第一页）', '/catalog?market=cn&limit=20', { check: d => (d?.items?.length ? null : '空目录') });
 await step('配件库：补丁新增条目单列 unverified', '/catalog?market=unverified', { check: d => (d?.items?.every(i => i.market === 'unverified') ? null : '市场标记错误') });
 await step('配件库：按类别搜索', '/catalog?category=GPU&q=5090&limit=5', { check: d => (d?.items?.length ? null : '无结果') });
@@ -41,6 +56,33 @@ await step('推荐：严格预算 2000 元办公', '/plans', { method: 'POST', b
 await step('推荐：附件单价参数', '/plans', { method: 'POST', body: { budgetCents: 1500000, scenarios: ['4k'], accessoryPricing: { fanUnitCents: 2500 } }, check: d => (d?.plans?.some(p => p.additionalCosts?.some(c => c.unitPriceCents === 2500)) ? null : '单价未生效') });
 await step('推荐：非法附件参数被拒绝', '/plans', { method: 'POST', body: { budgetCents: 1500000, scenarios: ['4k'], accessoryPricing: { fanUnitCents: -1 } }, expect: 400 });
 const balanced = plans?.plans?.find(x => x.id === 'balanced');
+await step('新品维护记录', '/catalog/discovery', { check: d => d === null || Array.isArray(d?.added) ? null : '发现记录格式错误' });
+const oldPlan = await step('入门网游配单', '/plans', { method: 'POST',
+  body: { scenarios: ['1080p'], budgetCents: 650000, workload: { task: 'esports', benchmarkId: 'cb-2024-pubg-1080p-medium' } },
+  check: d => d?.plans?.[1]?.corePerformance?.benchmark?.id === 'cb-2024-pubg-1080p-medium' ? null : '缺少网游实测' });
+const oldBuild = oldPlan?.plans?.[1];
+const parts = Object.fromEntries((oldBuild?.picks ?? []).map(p => [p.slot, p.item.id]));
+if (oldBuild?.stockCooler) parts.COOLER = 'stock';
+await step('旧机单件升级并保留 CPU', '/upgrades', { method: 'POST', body: { parts, locked: ['CPU'], budgetCents: 400000 },
+  check: d => d?.options?.length && d.options.every(o => o.slot !== 'CPU' && o.totalCents <= 400000) ? null : '升级未满足锁定或追加预算' });
+const upgrade = await step('老电脑多件联动与费用核对', '/upgrades', { method: 'POST', body: { parts, locked: ['CASE'], budgetCents: 800000, compareNew: true },
+  check: d => {
+    if (!d?.current?.prices?.CASE || !d.rebuild?.scores?.GPU || !d.rebuild.scores.CPU ||
+        !d.rebuild.picks.some(p => p.slot === 'CASE') || d.rebuild.totalCents <= 0) return '旧件估价或新机对照缺失';
+    const rows = d?.comparisons ?? [];
+    if (!rows.some(r => Object.keys(r.changes).length > 1)) return '没有多件升级方案';
+    return rows.every(r => !r.changes.CASE && r.totalCents <= 800000 &&
+      r.totalCents === Object.values(r.changes).reduce((sum,p) => sum + p.estimatedPriceCents, r.extraCents)) ? null : '费用或锁定不一致';
+  } });
+await step('改变锁定件仅重算升级，同预算新机一致', '/upgrades', { method: 'POST',
+  body: { parts, locked: Object.keys(parts), budgetCents: 800000, compareNew: true },
+  check: d => d?.comparisons?.length === 0 && d.rebuild && JSON.stringify(d.rebuild) === JSON.stringify(upgrade?.rebuild)
+    ? null : '新机对照受到锁定影响或复用了旧升级结果' });
+await step('全部锁定时仍可对照低预算新机和同组帧率', '/upgrades', { method: 'POST',
+  body: { parts, locked: Object.keys(parts), budgetCents: 99900, compareNew: true, benchmarkId: 'cb-2024-pubg-1080p-medium' },
+  check: d => d?.comparisons?.length === 0 && d.rebuild?.scenario === '1080p' && d.rebuild.totalCents > 99900 &&
+    d.current.scores.p1Fps > 0 && d.current.scores.p1Fps === oldBuild.corePerformance.benchmark.p1Fps &&
+    d.current.scores.GPU === oldBuild.corePerformance.benchmark.value ? null : '低预算备选或帧率口径错误' });
 const draft = await step('方案模板（演示）', '/templates/demo');
 if (draft && balanced) {
   const build = { ...draft, name: 'smoke 测试方案', budgetCents: 3000000 };

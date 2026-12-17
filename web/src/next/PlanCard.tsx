@@ -33,7 +33,7 @@ function ScoreBlock({ score, office }: { score: NonNullable<PlanResult['score']>
         {parts.map(k => (
           <li key={k}><span>{SCORE_LABELS[k]}</span><span className="nx-score-bar" aria-hidden><i style={{ width: `${score.parts[k]}%` }} /></span><span>{score.parts[k]}</span></li>
         ))}
-        {score.bottleneck > 0 && <li className="warn"><span>CPU 拖后腿扣分</span><span /><span>−{score.bottleneck}</span></li>}
+        {score.bottleneck > 0 && <li className="warn"><span>CPU 瓶颈风险扣分</span><span /><span>−{score.bottleneck}</span></li>}
       </ul>}
     </div>
   );
@@ -79,6 +79,7 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
   const gpu = bySlot.get('gpu')?.item;
   const cpu = bySlot.get('cpu')?.item;
   const hero = plan.igpu ? cpu : gpu;
+  const reference = gpu?.performance?.referenceTest;
   const summary = useMemo(() => compatSummary(buildChecks(planToBuild(plan, budgetCents, scenarios))), [plan, budgetCents, scenarios]);
   const diff = plan.targetCents - plan.totalCents;
   const notes = plan.notes.filter(n => !n.startsWith('价格为参考价估算'));
@@ -149,7 +150,15 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose }: { plan: PlanRe
           {prices.estimatedExtras.map(c => <li key={c.id}>{c.name} · 估算 {formatYuan(c.priceCents)}</li>)}
         </ul>
       </details>}
-      {plan.corePerformance?.benchmark && <p className="nx-muted"><a href={plan.corePerformance.benchmark.sourceUrl} target="_blank" rel="noreferrer">{plan.corePerformance.benchmark.title ?? plan.corePerformance.benchmark.game ?? plan.corePerformance.benchmark.id}</a> · {plan.corePerformance.benchmark.value} {plan.corePerformance.benchmark.unit}</p>}
+      {reference && <details className="nx-muted">
+        <summary>同芯片参考频率测试 · {reference.boostMHz} MHz</summary>
+        <p>{reference.card} · {reference.driver}<br/>{reference.platform}</p>
+        <p>{Object.entries(reference.scores).map(([name,points]) => name + ' ' + points + ' 分').join(' / ')}</p>
+        <p>仅供同芯片对照，不代表所选非公版实测，不参与游戏帧率排序。
+          <a href={reference.sourceUrl} target="_blank" rel="noreferrer">查看 {reference.publishedAt} 原文</a></p>
+      </details>}
+      {plan.corePerformance?.benchmark && <p className="nx-muted"><a href={plan.corePerformance.benchmark.sourceUrl} target="_blank" rel="noreferrer">{plan.corePerformance.benchmark.title ?? plan.corePerformance.benchmark.game ?? plan.corePerformance.benchmark.id}</a> · {plan.corePerformance.benchmark.value} {plan.corePerformance.benchmark.unit === 'fps-average' ? '平均 FPS' : plan.corePerformance.benchmark.unit}
+        {plan.corePerformance.benchmark.p1Fps != null && ' · P1 低帧 ' + plan.corePerformance.benchmark.p1Fps + ' FPS'}</p>}
       {plan.corePerformance?.proxy && plan.corePerformance.metric != null && <p className="nx-muted">{plan.corePerformance.proxy} {plan.corePerformance.metric} · 性能代理</p>}
       {plan.assessment && <ul className="nx-plan-reasons">
         <li>预算 {plan.assessment.budget === 'met' ? '满足' : '超出'} · 需求 {{ met: '满足', unmet: '未达到', unverified: '待核实' }[plan.assessment.requirements]}</li>

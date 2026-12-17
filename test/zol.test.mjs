@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardFormFactor, countOf, listPage, maxRadiator, parseList, parseParams, parseRamCapacity, parseSockets } from '../scripts/import-zol.mjs';
+import { discoveryPages, discoverModels, boardFormFactor, countOf, listPage, maxRadiator, parseList, parseParams, parseRamCapacity, parseSockets } from '../scripts/import-zol.mjs';
 
 // 按 ZOL 页面结构写的最小合成片段，不含站点原文
 const list = `
@@ -74,4 +74,29 @@ test('核心 / 线程数支持中文数字', () => {
   assert.equal(countOf('8核心'), 8);
   assert.equal(countOf('十核心'), 10);
   assert.equal(countOf(undefined), undefined);
+});
+
+test('新品发现从最新页启动，首次无缓存也可导入，重复扫描保留已有记录', async () => {
+  assert.deepEqual(discoveryPages({}), [{ order: 'new', page: 1 }, { order: 'default', page: 1 }]);
+  assert.equal(discoveryPages({ new: 2, default: 6, hot: 1 }, 2).length, 5);
+  const db = new Map();
+  const store = { read: (key, fallback) => db.get(key) ?? fallback, write: (key, data) => db.set(key, data) };
+  const requests = [];
+  const args = { categories: ['GPU'], store, countPages: () => 0, fetcher: async (_, file) => {
+    requests.push(file);
+    return { html: file.startsWith('list-') ? list : param, fetchedAt: '2026-01-01' };
+  } };
+  const summary = await discoverModels(args);
+  assert.match(requests[0], /new-1/);
+  assert.ok(summary.added.length > 0);
+  const count = db.get('zol-catalog.json').items.length;
+  assert.equal(requests.filter(x => x.startsWith('param-')).length, count);
+  const original = db.get('zol-catalog.json').items[0];
+  original.referencePriceCents = 123;
+  await discoverModels(args);
+  assert.equal(db.get('zol-discovery.json').added.length, 0);
+  assert.equal(db.get('zol-catalog.json').items[0].referencePriceCents, 123);
+  const failed = await discoverModels({ ...args, fetcher: async () => ({ html: null }) });
+  assert.equal(failed.failedPages, 2);
+  assert.equal(db.get('zol-catalog.json').items.length, count);
 });

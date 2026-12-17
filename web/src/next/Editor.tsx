@@ -1,3 +1,4 @@
+import { UpgradeDialog } from './UpgradeDialog';
 import { AlertTriangle, BadgeCheck, RefreshCw, WandSparkles, CheckCircle2, CircleDollarSign, Download, Gamepad2, Loader2, Lock, LockOpen, Pencil, PieChart, Repeat, Save, Trash2, VolumeX, Wallet, XCircle } from 'lucide-react';
 import { useEffect, useMemo, type Dispatch, type ReactNode } from 'react';
 import { SLOT_ICONS } from '../components/icons';
@@ -119,6 +120,7 @@ export function Editor({ build, dispatch, activeSlot, picker, onPick, onClosePic
         </div>
         {purpose && <span className="nx-tag" title={purpose.hint}>{['game', '4k', '1080p'].includes(purpose.id) && <Gamepad2 size={17} />}{purpose.label}</span>}
         {build.scenarios.includes('quiet') && <span className="nx-tag"><VolumeX size={17} />安静优先</span>}
+        <UpgradeDialog build={build} dispatch={dispatch} />
         <span className="nx-editor-state" role="status">{draftStatus || saveText}</span>
       </header>
 

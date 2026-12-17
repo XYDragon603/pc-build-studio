@@ -25,9 +25,13 @@ export function corePerformance(build, profile) {
  *   performance：返回 [核心性能, 均衡目标]，selectBuild 按字典序比较——先最大化用户工作负载的核心性能，
  *                核心性能相同（同一 CPU / 显卡）再按均衡目标挑其余配件，不会为了“性能优先”买最便宜的硬盘。
  */
-export function selectionValue(build, strategy, tier, target) {
+function weightedScore(build, strategy, tier, target) {
   const lambda = (STRATEGY_COST_PENALTY[strategy] ?? STRATEGY_COST_PENALTY.balanced)[tier] ?? 0.12;
-  const value = build.score.total - lambda * 100 * (build.total / Math.max(1, target));
+  return build.score.total - (strategy === 'value' ? 0.75 * (build.score.fpsSurplusPoints ?? 0) : 0) - lambda * 100 * (build.total / Math.max(1, target));
+}
+
+export function selectionValue(build, strategy, tier, target) {
+  const value = weightedScore(build, strategy, tier, target);
   return strategy === 'performance' ? build.core.value * 1000 + value / 1000 : value;
 }
 
@@ -35,11 +39,10 @@ export function selectionValue(build, strategy, tier, target) {
 export const CORE_EPSILON = 0.005;
 
 export function selectBuild(pool, strategy, tier, target) {
-  const lambda = (STRATEGY_COST_PENALTY[strategy] ?? STRATEGY_COST_PENALTY.balanced)[tier] ?? 0.12;
-  const objective = b => b.score.total - lambda * 100 * (b.total / Math.max(1, target));
+  const objective = b => weightedScore(b, strategy, tier, target);
   let candidates = pool;
   if (strategy === 'performance' && pool.length) {
-    const top = Math.max(...pool.map(b => b.core.value));
+    const top = pool.reduce((v, b) => Math.max(v, b.core.value), -Infinity);
     candidates = pool.filter(b => b.core.value >= top - CORE_EPSILON);
   }
   return candidates.reduce((best, build) => {

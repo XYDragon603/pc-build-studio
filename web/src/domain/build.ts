@@ -18,6 +18,7 @@ export type BuildAction =
   | { type: 'toggleScenario'; key: string }
   | { type: 'rename'; name: string }
   | { type: 'addCandidate'; candidate: Candidate; priceCents: number | null; priceSource: Part['priceSource']; note?: string }
+  | { type: 'applyUpgrade'; replacements: { candidate: Candidate; priceCents: number }[]; accessories: CustomPart[] }
   | { type: 'removePart'; slot: SlotId }
   | { type: 'toggleLock'; slot: SlotId }
   | { type: 'setPartPrice'; slot: SlotId; priceCents: number | null }
@@ -57,6 +58,16 @@ export function buildReducer(b: Build, a: BuildAction): Build {
       // 未知价格用 null 记录，等待用户填价。
       return updateSlot(b, a.candidate.slot, s =>
         s.locked ? s : { ...s, part: partFromCandidate(a.candidate, a.priceCents, a.priceSource, a.note) });
+    case 'applyUpgrade': {
+      if (!a.replacements.length || a.replacements.some(r => b.slots[r.candidate.slot].locked)) return b;
+      const slots = { ...b.slots };
+      for (const { candidate, priceCents } of a.replacements) {
+        slots[candidate.slot] = { locked: false, part: partFromCandidate(candidate, priceCents, 'estimate') };
+      }
+      const custom = b.custom.filter(p => p.origin !== 'auto-accessory' || p.priceSource === 'manual');
+      for (const cost of a.accessories) if (!custom.some(p => p.id === cost.id)) custom.push(cost);
+      return touch({ ...b, slots, custom, meta: undefined });
+    }
     case 'removePart':
       return updateSlot(b, a.slot, s => (s.locked || !s.part ? s : { ...s, part: null }));
     case 'toggleLock':
