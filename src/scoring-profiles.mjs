@@ -18,7 +18,7 @@
 //   显存、功耗  目录规格（ZOL 参数页 / BuildCores）
 
 export const SCORING_VERSION = '2.2.7';
-export const SOFTWARE_VERSION = '2.3.0-rc.3';
+export const SOFTWARE_VERSION = '2.3.0';
 
 const W = (gpu, cpu, memory, storage, quality, noise, trust) => ({ gpu: gpu * .9, cpu: cpu * .9, memory: memory * .9, storage: storage * .9, quality: quality * .9, noise: noise * .9, trust: trust * .9, balance: .06, upgrade: .04 });
 

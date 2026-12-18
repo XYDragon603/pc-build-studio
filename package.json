@@ -1,6 +1,6 @@
 {
   "name": "pc-pricing-validation",
-  "version": "2.3.0-rc.3",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,6 +23,8 @@
     "search": "node --env-file-if-exists=.env src/cli.mjs",
     "web": "npm --prefix web run dev",
     "web:test": "npm --prefix web test",
+    "smoke:api": "node scripts/smoke-api.mjs",
+    "smoke:ui": "node scripts/smoke-ui.mjs",
     "desktop": "npm --prefix desktop start",
     "desktop:pack": "npm --prefix web run build && npm --prefix desktop run pack"
   }
