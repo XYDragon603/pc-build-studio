@@ -171,7 +171,7 @@ export function PartPicker({ slot, build, onClose, onPick, onIntegrated, onCateg
   );
 }
 
-function CatalogComparison({ slot, items, onRemove, onClear }: { slot: SlotId; items: CatalogItem[]; onRemove: (item: CatalogItem) => void; onClear: () => void }) {
+export function CatalogComparison({ slot, items, onRemove, onClear }: { slot: SlotId; items: CatalogItem[]; onRemove: (item: CatalogItem) => void; onClear: () => void }) {
   return (
     <aside className="nx-panel nx-comparison">
       <header className="nx-section-head"><h2>配件对比</h2>{items.length > 0 && <button type="button" className="nx-btn nx-btn-ghost" onClick={onClear}>清空</button>}</header>
@@ -183,9 +183,9 @@ function CatalogComparison({ slot, items, onRemove, onClear }: { slot: SlotId; i
               <Thumb src={item.imageUrl} slot={slot} size="md" /><strong>{item.name}</strong>
             </th>)}</tr></thead>
             <tbody>
-              <tr><th scope="row">估算价</th>{items.map(i => <td key={i.id}>{priceText(i)}</td>)}</tr>
+              <tr><th scope="row">目录参考价</th>{items.map(i => <td key={i.id}>{priceText(i)}</td>)}</tr>
               <tr><th scope="row">关键规格</th>{items.map(i => <td key={i.id}>{i.summary || '待核对'}</td>)}</tr>
-              <tr><th scope="row">当前配置</th>{items.map(i => <td key={i.id}>{i.compatibility === 'pass' ? '规格匹配' : i.compatibility === 'conflict' ? '规格冲突' : '待核对'}</td>)}</tr>
+              {items.some(i => i.compatibility) && <tr><th scope="row">当前配置</th>{items.map(i => <td key={i.id}>{i.compatibility === 'pass' ? '规格匹配' : i.compatibility === 'conflict' ? '规格冲突' : '待核对'}</td>)}</tr>}
               {items.some(i => i.performance?.gaming) && <tr><th scope="row">游戏指数</th>{items.map(i => <td key={i.id} title={i.performance?.gaming?.label ?? undefined}>{i.performance?.gaming ? `${i.performance.gaming.index}%` : '—'}</td>)}</tr>}
               {items.some(i => i.priceTrend) && <tr><th scope="row">历史最低参考价</th>{items.map(i => <td key={i.id}>{i.priceTrend ? formatYuan(i.priceTrend.lowestCents) : '—'}</td>)}</tr>}
             </tbody>

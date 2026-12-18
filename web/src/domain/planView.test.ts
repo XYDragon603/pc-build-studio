@@ -10,6 +10,11 @@ describe('配件简称', () => {
     expect(shortName('gpu', { name: '七彩虹 iGame RTX 5060 Ti Ultra W OC 16GB', specs: { chipset: 'GeForce RTX 5060 Ti', capacityGB: 16 } })).toBe('RTX 5060 Ti 16GB');
     expect(shortName('gpu', { name: 'X', specs: { chipset: 'Radeon RX 9070 XT', capacityGB: 16 } })).toBe('RX 9070 XT 16GB');
     expect(shortName('gpu', { name: 'X', specs: { chipset: 'Intel Arc B580', capacityGB: 12 } })).toBe('Arc B580 12GB');
+    // 芯片字段只写到系列时，从名称取具体型号
+    expect(shortName('gpu', { name: '蓝宝石PULSE 脉动 RX 9060 XT OC 16G D6', specs: { chipset: 'Radeon RX 9000', capacityGB: 16 } })).toBe('RX 9060 XT 16GB');
+    expect(shortName('gpu', { name: '影驰GeForce RTX 4060 Ti 星曜 MAX OC', specs: { chipset: 'GeForce RTX 4060 Ti', capacityGB: 16 } })).toBe('RTX 4060 Ti 16GB');
+    expect(shortName('gpu', { name: '华硕 TUF RTX5070TI O16G', specs: { capacityGB: 16 } })).toBe('RTX 5070 Ti 16GB');
+    expect(shortName('gpu', { name: 'Intel Arc B580 Limited Edition', specs: { capacityGB: 12 } })).toBe('Arc B580 12GB');
     expect(shortName('ram', { name: 'X', specs: { capacityGB: 32, memoryType: 'DDR5', speedMTs: 6000 } })).toBe('32GB DDR5 6000');
     expect(shortName('ssd', { name: 'X', specs: { capacityGB: 1000, m2Protocol: 'NVME' } })).toBe('1TB NVMe');
     expect(shortName('ssd', { name: 'X', specs: { capacityGB: 500, interface: 'SATA 3' } })).toBe('500GB SATA');

@@ -11,6 +11,7 @@ import { emptyBuild, INTEGRATED_GPU_NAME, isIntegratedGpu, planToBuild, STOCK_CO
 import { formatYuan } from '../domain/money';
 import { SLOT_IDS, SLOTS, slotDef } from '../domain/slots';
 import type { Build, Candidate, SlotId } from '../domain/types';
+import { CatalogLibrary } from './CatalogLibrary';
 import { Editor } from './Editor';
 import { Home, type PlanGeneration, type Purpose } from './Home';
 import { PartPicker } from './PartPicker';
@@ -61,7 +62,7 @@ export default function NextApp() {
   const [reoptimizing, setReoptimizing] = useState(false);
   const [pickerSlot, setPickerSlot] = useState<SlotId | null>(null);
   const [priceReq, setPriceReq] = useState<PriceRequest | null>(null);
-  const [catalogSlot, setCatalogSlot] = useState<SlotId>('gpu');
+  const [catalogSlot, setCatalogSlot] = useState<SlotId | null>('gpu');
   const [planList, setPlanList] = useState<{ items: PlanSummary[] | null; versions: Record<string, number>; error: string | null }>({ items: null, versions: {}, error: null });
   const [toast, setToast] = useState<string | null>(null);
 
@@ -328,18 +329,13 @@ export default function NextApp() {
           onBackup={backupPlans} onRestore={restorePlans}
         />}
         {view === 'prices' && <PriceManager onToast={setToast} onChanged={() => setGeneration(null)} />}
-        {view === 'catalog' && (
-          <div className="nx-page nx-catalog">
-            <header className="nx-page-head"><h1>配件库</h1><p className="nx-muted">筛选型号、比较规格和估算价</p></header>
-            <PartPicker key={catalogSlot} slot={catalogSlot} build={catalogBuild} onCategory={setCatalogSlot} onPick={item => {
-              setEditorNav('catalog');
-              if (catalogBuild !== build) openBuild(catalogBuild, null);
-              editorOpened.current = true;
-              pickItem(catalogSlot, item, catalogBuild);
-              setView('editor');
-            }} />
-          </div>
-        )}
+        {view === 'catalog' && <CatalogLibrary slot={catalogSlot} onCategory={setCatalogSlot} build={catalogBuild} onPick={(slot, item) => {
+          setEditorNav('catalog');
+          if (catalogBuild !== build) openBuild(catalogBuild, null);
+          editorOpened.current = true;
+          pickItem(slot, item, catalogBuild);
+          setView('editor');
+        }} />}
       </main>
 
       <PriceDialog request={priceReq} jdEnabled={false} onClose={() => setPriceReq(null)} />

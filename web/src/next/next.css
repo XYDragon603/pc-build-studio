@@ -666,3 +666,60 @@
 .nx-saved-actions .nx-link { grid-column: 1 / -1; justify-self: start; }
 .nx-danger-link { color: var(--danger); }
 @media (max-width: 900px) { .nx-saved .nx-saved-content { grid-template-columns: minmax(0, 1fr); } }
+
+/* ===== V2 配件库 ===== */
+.nx-library { gap: 12px; }
+.nx-library .nx-panel { background: #fff; border-color: var(--v2-card-line); border-radius: 14px; box-shadow: var(--shadow); }
+.nx-lib-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; flex: none; }
+.nx-lib-tabs button { flex: 1 1 auto; min-height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; font-size: 15px; font-weight: 650; color: var(--ink); }
+.nx-lib-tabs button:hover { background: var(--v2-blue-soft); }
+.nx-lib-tabs button.on { background: var(--v2-blue); color: #fff; }
+.nx-lib-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 18px; flex: none; }
+.nx-inline-field { display: flex; align-items: center; gap: 10px; }
+.nx-inline-field > span:first-child { white-space: nowrap; }
+.nx-lib-filters .nx-field select { width: clamp(110px, 9.5vw, 170px); height: 36px; font-size: 14px; }
+.nx-price-range .nx-money { display: inline-flex; align-items: center; gap: 4px; width: 112px; height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink-2); }
+.nx-price-range .nx-money input { width: 100%; border: 0; outline: 0; font: inherit; font-size: 14px; background: transparent; }
+.nx-lib-table-wrap { padding: 10px 14px; flex: none; }
+.nx-lib-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nx-lib-table thead th { background: #eef3fa; color: var(--ink-2); font-size: 14px; font-weight: 650; text-align: left; padding: 11px 12px; }
+.nx-lib-table thead th:first-child { border-radius: 8px 0 0 8px; width: 40%; }
+.nx-lib-table thead th:nth-child(3) { width: 14%; }
+.nx-lib-table thead th:nth-child(4) { width: 13%; }
+.nx-lib-table thead th:last-child { border-radius: 0 8px 8px 0; width: 130px; }
+.nx-lib-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.nx-lib-table tr.is-compared td { background: #f2f7ff; }
+.nx-lib-table tr:hover td { background: #f7faff; }
+.nx-lib-name { display: flex; align-items: center; gap: 14px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
+.nx-lib-name > span { display: grid; gap: 2px; min-width: 0; }
+.nx-lib-name strong { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-lib-name small { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-lib-name .nx-thumb-md { width: 92px; height: 56px; }
+.nx-lib-spec { font-size: 14px; color: var(--ink); }
+.nx-lib-price strong { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.nx-lib-table .nx-pill { font-size: 13px; padding: 4px 11px; }
+.nx-lib-table .nx-btn { width: 100%; }
+.nx-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 4px 4px; }
+.nx-pager > span { display: inline-flex; align-items: center; gap: 6px; }
+.nx-pager > div { display: flex; align-items: center; gap: 8px; margin: 0 auto; }
+.nx-pager button { min-width: 38px; height: 38px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; font-weight: 650; color: var(--ink); }
+.nx-pager button.on { background: var(--v2-blue); border-color: var(--v2-blue); color: #fff; }
+.nx-pager button:disabled { opacity: .45; }
+.nx-library .nx-comparison { flex: none; }
+.nx-part-detail { display: grid; gap: 10px; }
+.nx-part-detail-head { display: flex; gap: 16px; align-items: flex-start; }
+.nx-part-detail-head > div { display: grid; gap: 6px; justify-items: start; }
+.nx-part-detail-price { margin: 0; display: grid; }
+.nx-part-detail-price strong { font-size: 26px; font-weight: 800; }
+.nx-part-detail-price span { font-size: 12.5px; color: var(--ink-2); }
+.nx-spec-list { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; max-height: 260px; overflow: auto; font-size: 13px; }
+.nx-spec-list > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 6px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.nx-spec-list dt { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.nx-spec-list dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .nx-lib-table thead th:first-child { width: 38%; }
+  .nx-lib-table thead th:nth-child(4) { width: 16%; }
+  .nx-lib-name .nx-thumb-md { width: 64px; height: 44px; }
+  .nx-lib-table thead th:last-child { width: 110px; }
+}
+@media (max-width: 700px) { .nx-spec-list { grid-template-columns: 1fr; } }

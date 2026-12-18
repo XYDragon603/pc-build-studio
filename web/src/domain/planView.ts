@@ -23,7 +23,12 @@ export function shortName(slot: string, item: Item): string {
     return name;
   }
   if (slot === 'gpu') {
-    const chip = typeof s.chipset === 'string' ? s.chipset.replace(/^(NVIDIA\s+|AMD\s+)?(GeForce|Radeon)\s+/i, '').replace(/^Intel\s+/i, '').trim() : '';
+    // 先从名称取具体型号（芯片字段有时只写到系列，如“RX 9000”），取不到再用芯片字段
+    const m = name.match(/\b(RTX|GTX|RX|Arc\s*[AB])\s*-?\s*(\d{3,4})\s*(Ti\s*SUPER|Ti|SUPER|XTX|XT|GRE|D)?(?![\w])/i);
+    const SUFFIX: Record<string, string> = { tisuper: 'Ti SUPER', ti: 'Ti', super: 'SUPER', xtx: 'XTX', xt: 'XT', gre: 'GRE', d: 'D' };
+    const family = m?.[1].replace(/\s+/g, '').toUpperCase().replace(/^ARC/, 'Arc ');
+    const fromName = m ? [family!.startsWith('Arc') ? family + m[2] : `${family} ${m[2]}`, m[3] ? SUFFIX[m[3].replace(/\s+/g, '').toLowerCase()] : null].filter(Boolean).join(' ') : '';
+    const chip = fromName || (typeof s.chipset === 'string' ? s.chipset.replace(/^(NVIDIA\s+|AMD\s+)?(GeForce|Radeon)\s+/i, '').replace(/^Intel\s+/i, '').trim() : '');
     const gb = num(s.capacityGB);
     return chip ? `${chip}${gb ? ` ${gb}GB` : ''}` : name;
   }

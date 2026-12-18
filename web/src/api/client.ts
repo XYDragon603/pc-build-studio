@@ -206,6 +206,8 @@ export interface CatalogItem {
   /** 商品状态：new / used / refurbished / modified / engineering_sample / unknown，及判定依据 */
   productStatus?: 'new' | 'used' | 'refurbished' | 'modified' | 'engineering_sample' | 'unknown';
   productStatusReason?: string;
+  /** 配件库“规格状态”：兼容检查需要的关键字段是否齐全、是否估算（不代表逐项人工核实） */
+  specStatus?: { state: 'complete' | 'partial'; missing: string[]; estimated: string[] };
 }
 
 export interface Performance {
@@ -226,6 +228,8 @@ export interface PriceTrend {
 
 export interface CatalogPage {
   items: CatalogItem[];
+  /** 配件库筛选的可选值：[值, 数量] */
+  facets?: { brands: [string, number][]; capacities: [number, number][] };
   total: number;
   limit: number;
   offset: number;

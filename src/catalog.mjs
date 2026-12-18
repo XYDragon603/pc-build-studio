@@ -1,3 +1,4 @@
+import { specStatus } from './spec-status.mjs';
 import { readFileSync } from 'node:fs';
 import { flagPriceAnomalies, priceEvidence } from './price-evidence.mjs';
 import { fileURLToPath } from 'node:url';
@@ -94,6 +95,12 @@ function addZol(items, zolItems) {
 }
 
 const brief = ({ rawParams, ...item }) => item;
+/** 分面计数：[值, 数量]，按数量降序，最多 40 项 */
+const countBy = (entries, key) => {
+  const counts = new Map();
+  for (const entry of entries) { const v = key(entry); if (v != null && v !== '') counts.set(v, (counts.get(v) ?? 0) + 1); }
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 40);
+};
 
 /** 读取 ZOL 参考价历史（import-zol.mjs --prices 追加），按目录 ID 分组 */
 function readPriceHistory(directory, batches = []) {
@@ -640,6 +647,16 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
       if (!['cn', 'global', 'unverified', 'all'].includes(market)) throw invalid('market 只能是 cn、global、unverified 或 all');
       const fit = parseCatalogFit(params.get('fit'), category);
       const showConflicts = params.get('showConflicts') === '1';
+      // 配件库筛选（V2）：品牌、容量（显卡显存 / 内存 / 硬盘，GB）、价格区间（分）、规格状态
+      const brand = (params.get('brand') ?? '').trim();
+      if (brand.length > 60) throw invalid('brand 最长 60 个字符');
+      const capacity = params.get('capacity') ? Number(params.get('capacity')) : null;
+      if (capacity != null && !(Number.isFinite(capacity) && capacity > 0)) throw invalid('capacity 需为正数（GB）');
+      const minPrice = params.get('minPrice') ? Number(params.get('minPrice')) : null;
+      const maxPrice = params.get('maxPrice') ? Number(params.get('maxPrice')) : null;
+      if ([minPrice, maxPrice].some(v => v != null && !(Number.isSafeInteger(v) && v >= 0))) throw invalid('minPrice / maxPrice 需为非负整数（分）');
+      const spec = params.get('spec') ?? '';
+      if (spec && !['complete', 'partial'].includes(spec)) throw invalid('spec 只能是 complete 或 partial');
       let matches = searchIndex.filter(({ item }) =>
         (!category || item.category === category)
         && (market === 'all' || item.market === market)
@@ -651,6 +668,13 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
         const strict = scored.filter(entry => entry.score >= 60);
         matches = (strict.length ? strict : scored).sort((a, b) => b.score - a.score);
       }
+      // 分面：在品牌 / 容量 / 价格 / 规格筛选之前统计，便于下拉框列出可选值
+      const facets = { brands: countBy(matches, ({ item }) => item.manufacturer), capacities: countBy(matches, ({ item }) => item.specs?.capacityGB) };
+      if (brand) matches = matches.filter(({ item }) => item.manufacturer === brand);
+      if (capacity != null) matches = matches.filter(({ item }) => Number(item.specs?.capacityGB) === capacity);
+      if (minPrice != null) matches = matches.filter(({ item }) => item.estimatedPriceCents >= minPrice);
+      if (maxPrice != null) matches = matches.filter(({ item }) => item.estimatedPriceCents != null && item.estimatedPriceCents <= maxPrice);
+      if (spec) matches = matches.filter(({ item }) => specStatus(item).state === spec);
       if (fit) {
         matches = matches.map(entry => ({ ...entry, compatibility: catalogFitStatus(entry.item.specs, fit) }));
         if (!showConflicts) matches = matches.filter(entry => entry.compatibility !== 'conflict');
@@ -669,8 +693,8 @@ export function createCatalog(directory = '.runtime', manualOverrides, { patchOv
         matches = [...matches].sort((a, b) => key(a.item) - key(b.item));
       }
       return { items: matches.slice(offset, offset + limit).map(({ item, compatibility }) =>
-        compatibility ? { ...brief(item), compatibility } : brief(item)),
-        total: matches.length, limit, offset, attribution: imported.attribution, attributions, performanceSources: performance.meta };
+        ({ ...brief(item), specStatus: specStatus(item), ...(compatibility ? { compatibility } : {}) })),
+        facets, total: matches.length, limit, offset, attribution: imported.attribution, attributions, performanceSources: performance.meta };
     },
     /** 输入框联想：按匹配度排，同分时有价、有性能数据、名称短的靠前 */
     suggest(params) {
