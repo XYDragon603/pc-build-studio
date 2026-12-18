@@ -1,4 +1,3 @@
-import { UpgradeDialog } from './UpgradeDialog';
 import { AlertTriangle, BadgeCheck, RefreshCw, WandSparkles, CheckCircle2, CircleDollarSign, Download, Gamepad2, Loader2, Lock, LockOpen, Pencil, PieChart, Repeat, Save, Trash2, VolumeX, Wallet, XCircle } from 'lucide-react';
 import { useEffect, useMemo, type Dispatch, type ReactNode } from 'react';
 import { SLOT_ICONS } from '../components/icons';
@@ -28,6 +27,8 @@ interface Props {
   /** 保留锁定的配件，其余重新优化 */
   onReoptimize: () => void;
   reoptimizing: boolean;
+  /** 把当前配置当作原机，去“旧机升级”页 */
+  onUpgrade: () => void;
 }
 
 const CHECK_ICONS = { ok: CheckCircle2, warn: AlertTriangle, error: XCircle };
@@ -42,7 +43,7 @@ function CheckRow({ check }: { check: Check }) {
   );
 }
 
-export function Editor({ build, dispatch, activeSlot, picker, onPick, onClosePicker, onEditPrice, onSave, saving, saveText, draftStatus, onExport, onReoptimize, reoptimizing }: Props) {
+export function Editor({ build, dispatch, activeSlot, picker, onPick, onClosePicker, onEditPrice, onSave, saving, saveText, draftStatus, onExport, onReoptimize, reoptimizing, onUpgrade }: Props) {
   const t = totals(build);
   const checks = useMemo(() => buildChecks(build), [build]);
   const summary = compatSummary(checks);
@@ -120,7 +121,7 @@ export function Editor({ build, dispatch, activeSlot, picker, onPick, onClosePic
         </div>
         {purpose && <span className="nx-tag" title={purpose.hint}>{['game', '4k', '1080p'].includes(purpose.id) && <Gamepad2 size={17} />}{purpose.label}</span>}
         {build.scenarios.includes('quiet') && <span className="nx-tag"><VolumeX size={17} />安静优先</span>}
-        <UpgradeDialog build={build} dispatch={dispatch} />
+        <button type="button" className="nx-btn nx-btn-outline" title="把这份配置当作原机，去“旧机升级”比较升级方案" onClick={onUpgrade}>当作原机升级</button>
         <span className="nx-editor-state" role="status">{draftStatus || saveText}</span>
       </header>
 

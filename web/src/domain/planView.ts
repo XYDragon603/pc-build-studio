@@ -1,7 +1,7 @@
 // 方案卡片（V2 界面）用到的纯展示逻辑：配件简称、兼容状态胶囊、帧率与目标对比。
 import type { Check } from './compat';
 
-type Item = { name: string; specs: Record<string, unknown> };
+type Item = { name: string; specs?: object };
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -11,7 +11,7 @@ const EFFICIENCY: [RegExp, string][] = [
 
 /** 卡片上的配件简称（例如“RTX 5060 Ti 16GB”“R5 7500F”“32GB DDR5 6000”）。识别不了就返回完整名称。 */
 export function shortName(slot: string, item: Item): string {
-  const s = item.specs ?? {};
+  const s = (item.specs ?? {}) as Record<string, unknown>;
   const name = item.name;
   if (slot === 'cpu') {
     const ryzen = name.match(/(?:Ryzen|锐龙)\s*(\d)\s*(?:PRO\s*)?([0-9]{4,5}[A-Z0-9]*)/i);

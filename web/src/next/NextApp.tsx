@@ -5,6 +5,7 @@ import { fromApi, sameContent, SLOT_TO_API, toApiInput } from '../api/mapping';
 import type { PlanSummary } from '../components/PlansDialog';
 import { PriceDialog, type PriceRequest } from '../components/PriceDialog';
 import { buildReducer } from '../domain/build';
+import { UpgradePage } from './UpgradePage';
 import { catalogToCandidate } from '../domain/catalog';
 import { buildMarkdown, downloadText } from '../domain/exportList';
 import { emptyBuild, INTEGRATED_GPU_NAME, isIntegratedGpu, planToBuild, STOCK_COOLER_NAME } from '../domain/plan';
@@ -35,9 +36,17 @@ const integratedGpuCandidate: Candidate = {
   store: 'other', storeLabel: '', condition: 'new', priceCents: 0, state: 'confirmed', url: null, specs: {},
 };
 
-type View = 'home' | 'editor' | 'plans' | 'catalog' | 'prices';
-type NavKey = Exclude<View, 'editor'> | 'upgrade';
-// V2 导航：配置编辑从“选择此方案”“继续编辑”进入；旧机升级暂时进入配置页填写原机配置（独立页面在后续一步）
+type View = 'home' | 'editor' | 'upgrade' | 'plans' | 'catalog' | 'prices';
+type NavKey = Exclude<View, 'editor'>;
+// V2 导航：配置编辑不在导航里，从“选择此方案”“继续编辑”“查看升级清单”等入口进入
+const PC_KEY = 'nx-upgrade-pc';
+const loadPc = (): Build => {
+  try {
+    const raw = localStorage.getItem(PC_KEY);
+    if (raw) return buildReducer(emptyBuild(600000, ['2k'], '原机'), { type: 'load', build: JSON.parse(raw) as Build });
+  } catch { /* 读不到就从空白开始 */ }
+  return { ...emptyBuild(600000, ['2k'], '原机'), id: 'upgrade-pc' };
+};
 const NAV: readonly { key: NavKey; icon: typeof Boxes; label: string }[] = [
   { key: 'home', icon: Boxes, label: '方案推荐' },
   { key: 'upgrade', icon: TrendingUp, label: '旧机升级' },
@@ -65,6 +74,10 @@ export default function NextApp() {
   const [catalogSlot, setCatalogSlot] = useState<SlotId | null>('gpu');
   const [planList, setPlanList] = useState<{ items: PlanSummary[] | null; versions: Record<string, number>; error: string | null }>({ items: null, versions: {}, error: null });
   const [toast, setToast] = useState<string | null>(null);
+  // 旧机升级的原机配置单独保存在本机，不影响配置编辑里的方案
+  const [pc, pcDispatch] = useReducer(buildReducer, undefined, loadPc);
+  const [upgradeSeen, setUpgradeSeen] = useState(false);
+  useEffect(() => { try { localStorage.setItem(PC_KEY, JSON.stringify(pc)); } catch { /* 存储已满时忽略 */ } }, [pc]);
 
   useEffect(() => {
     if (!toast) return;
@@ -243,12 +256,7 @@ export default function NextApp() {
     }
   };
 
-  const goNav = (key: NavKey) => {
-    if (key !== 'upgrade') { navigate(key); return; }
-    setEditorNav('upgrade');
-    navigate('editor');
-    setToast('在配置清单里填好原机配置，再点“老电脑升级”');
-  };
+  const goNav = (key: NavKey) => navigate(key);
 
   const navigate = (to: View) => {
     if (to === 'editor' && !editorOpened.current && draft) {
@@ -258,6 +266,7 @@ export default function NextApp() {
     if (to === 'editor') editorOpened.current = true;
     if (to === 'plans') void refreshPlans();
     if (to !== 'editor') setPickerSlot(null);
+    if (to === 'upgrade') setUpgradeSeen(true);
     setView(to);
   };
 
@@ -321,8 +330,17 @@ export default function NextApp() {
             onExport={exportList}
             onReoptimize={reoptimize}
             reoptimizing={reoptimizing}
+            onUpgrade={() => {
+              pcDispatch({ type: 'load', build: { ...build, id: 'upgrade-pc', serverId: undefined, version: undefined } });
+              navigate('upgrade');
+              setToast('已把当前配置作为原机，设好预算后点“分析升级方案”');
+            }}
           />
         )}
+        {(upgradeSeen || view === 'upgrade') && <div className="nx-keep" hidden={view !== 'upgrade'}>
+          <UpgradePage pc={pc} onPc={pcDispatch} current={editorOpened.current ? build : draft} onToast={setToast}
+            onApply={(b, label) => { setEditorNav('upgrade'); openBuild(b, null); setToast(`已按“${label}”换好配件，可继续改价或保存`); }} />
+        </div>}
         {view === 'plans' && <SavedPlans
           plans={planList.items} error={planList.error} currentId={build.id} draft={draft}
           onLoad={loadPlan} onDelete={removePlan} onResume={resume} onNew={() => navigate('home')}

@@ -36,7 +36,7 @@ interface Props {
   onExport: (plan: PlanResult) => void;
 }
 
-function Fold({ icon, title, extra, children, open = false }: { icon: ReactNode; title: string; extra?: ReactNode; children: ReactNode; open?: boolean }) {
+export function Fold({ icon, title, extra, children, open = false }: { icon: ReactNode; title: string; extra?: ReactNode; children: ReactNode; open?: boolean }) {
   return (
     <details className="nx-fold" open={open}>
       <summary>{icon}<span>{title}</span>{extra && <span className="nx-fold-extra">{extra}</span>}<ChevronDown size={18} className="nx-fold-chevron" aria-hidden /></summary>
