@@ -81,3 +81,11 @@ export function defaultTargetFps(task: string | undefined): number {
 export function fpsAgainstTarget(fps: number, target: number): { percent: number; met: boolean; gap: number } {
   return { percent: Math.max(0, Math.min(100, Math.round((fps / target) * 100))), met: fps >= target, gap: Math.max(0, Math.round(target - fps)) };
 }
+
+/** 已保存方案的价格口径：全是目录估算时叫“目录参考价”，含手填 / 核实 / 历史价时如实说明 */
+export function savedPriceLabel(sources: (string | undefined)[]): string {
+  const real = sources.filter(s => s && s !== 'placeholder');
+  if (!real.length || real.every(s => s === 'estimate' || s === 'demo')) return '目录参考价';
+  if (real.every(s => s === 'manual' || s === 'verified' || s === 'historical')) return '我的价格 / 实付价';
+  return '目录参考价与我的价格混合';
+}

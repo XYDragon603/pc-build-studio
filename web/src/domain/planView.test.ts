@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compatPill, defaultTargetFps, fpsAgainstTarget, shortName } from './planView';
+import { compatPill, defaultTargetFps, fpsAgainstTarget, savedPriceLabel, shortName } from './planView';
 
 describe('配件简称', () => {
   it('按规格生成卡片上的短名称，识别不了时用完整名称', () => {
@@ -40,5 +40,14 @@ describe('帧率与目标', () => {
     expect(defaultTargetFps(undefined)).toBe(60);
     expect(fpsAgainstTarget(90, 60)).toEqual({ percent: 100, met: true, gap: 0 });
     expect(fpsAgainstTarget(45, 60)).toEqual({ percent: 75, met: false, gap: 15 });
+  });
+});
+
+describe('已保存方案的价格口径', () => {
+  it('区分目录参考价、我的价格与混合', () => {
+    expect(savedPriceLabel(['estimate', 'estimate', 'placeholder'])).toBe('目录参考价');
+    expect(savedPriceLabel(['manual', 'verified', 'historical'])).toBe('我的价格 / 实付价');
+    expect(savedPriceLabel(['estimate', 'manual'])).toBe('目录参考价与我的价格混合');
+    expect(savedPriceLabel([])).toBe('目录参考价');
   });
 });

@@ -71,6 +71,7 @@
 .nx-thumb.has-image > img { visibility: visible; }
 .nx-thumb-sm { width: 44px; height: 37px; padding: 2px; }
 .nx-thumb-md { width: 60px; height: 46px; padding: 2px; }
+.nx-thumb-lg { width: clamp(120px, 14vw, 180px); height: clamp(72px, 9vw, 110px); padding: 2px; }
 .nx-thumb-xl { min-width: 0; width: 100%; height: clamp(68px, 12vh, 132px); padding: 2px; background: transparent; }
 .nx-thumb-icon { display: grid; place-items: center; color: var(--ink-3); background: var(--surface-2); }
 .nx-thumb-icon svg { width: 52%; height: 52%; }
@@ -629,3 +630,39 @@
   .nx-detail-table thead th:nth-child(3) { width: 108px; }
   .nx-detail-model .nx-thumb { display: none; }
 }
+
+/* ===== V2 我的方案 ===== */
+.nx-saved { gap: 14px; }
+.nx-saved-head { justify-content: space-between; }
+.nx-search-lg { flex: none; height: 48px; padding: 0 16px; background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; font-size: 16px; box-shadow: var(--shadow); }
+.nx-search-lg input { font-size: 16px; }
+.nx-saved .nx-saved-content { grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.4fr); gap: 16px; }
+.nx-saved .nx-panel { background: #fff; border-color: var(--v2-card-line); border-radius: 14px; box-shadow: var(--shadow); }
+.nx-saved-list { padding: 18px; gap: 12px; }
+.nx-saved-list h2 { font-size: 20px; margin: 0; }
+.nx-saved-list li { min-height: 0; padding: 0; margin-bottom: 12px; border: 1px solid var(--v2-card-line); border-radius: 12px; }
+.nx-saved-list li.is-active { background: #eaf2ff; border: 2px solid var(--v2-blue); }
+.nx-saved-select { width: 100%; gap: 14px; padding: 14px 16px; }
+.nx-saved-icon { background: transparent; color: var(--ink); width: 44px; }
+.nx-saved-name strong { font-size: 16px; }
+.nx-saved-name .nx-saved-price { display: block; color: var(--ink); font-weight: 700; font-size: 16px; margin-top: 2px; }
+.nx-saved-chevron { flex: none; color: var(--ink-2); }
+.nx-saved-list li.is-active .nx-saved-chevron { color: var(--v2-blue); }
+.nx-saved-preview { padding: 22px 24px; gap: 12px; }
+.nx-saved-preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.nx-saved-preview-head h2 { font-size: clamp(22px, 2.2vw, 32px); margin: 0 0 8px; overflow-wrap: anywhere; }
+.nx-saved-total { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0; }
+.nx-saved-total > strong { font-size: clamp(26px, 2.6vw, 38px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.nx-saved-total > span:not(.nx-pill) { padding-left: 14px; border-left: 1px solid var(--line-strong); color: var(--ink-2); font-size: 14px; }
+.nx-saved-total .nx-pill { font-size: 13px; padding: 4px 12px; }
+.nx-saved-preview h3 { margin: 4px 0 0; font-size: 18px; }
+.nx-saved-preview ul.nx-saved-summary-list { padding: 0; flex: none; overflow: visible; }
+.nx-saved-summary-list li { grid-template-columns: 22px 80px minmax(0, 1fr); min-height: 48px; font-size: 15px; }
+.nx-saved-summary-list li span { color: var(--ink-2); }
+.nx-saved-summary-list li strong { font-size: 16px; }
+.nx-saved-rest, .nx-saved-meta { margin: 0; font-size: 13px; line-height: 1.6; }
+.nx-saved-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nx-saved-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; padding-top: 8px; }
+.nx-saved-actions .nx-link { grid-column: 1 / -1; justify-self: start; }
+.nx-danger-link { color: var(--danger); }
+@media (max-width: 900px) { .nx-saved .nx-saved-content { grid-template-columns: minmax(0, 1fr); } }
