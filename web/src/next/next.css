@@ -844,3 +844,47 @@
   .nx-up-row { grid-template-columns: minmax(0, 1fr); }
   .nx-steps button { font-size: 15px; }
 }
+
+/* ===== V2 配置编辑（参照设计稿第 4 页的卡片样式）：功能不变，只统一外观 ===== */
+.nx-editor { gap: 10px; }
+.nx-editor .nx-build-panel, .nx-editor .nx-build-inspector, .nx-editor .nx-picker, .nx-editor .nx-comparison { background: #fff; border-color: var(--v2-card-line); border-radius: 14px; box-shadow: var(--shadow); }
+.nx-editor .nx-name { color: var(--ink); font-size: clamp(22px, 2.2vw, 31px); font-weight: 800; }
+.nx-editor .nx-section-head h2 { font-size: 21px; }
+.nx-editor .nx-build-table { --slot-col: 104px; --price-col: 92px; --action-col: 132px; font-size: 14px; }
+.nx-editor .nx-build-table thead th { background: #eef3fa; color: var(--ink-2); font-size: 13.5px; font-weight: 600; padding: 9px 10px; border-bottom: 0; }
+.nx-editor .nx-build-table thead th:first-child { border-radius: 8px 0 0 8px; }
+.nx-editor .nx-build-table thead th:last-child { border-radius: 0 8px 8px 0; }
+.nx-editor .nx-build-table tbody th, .nx-editor .nx-build-table tbody td { padding-inline: 10px; }
+.nx-editor .nx-slot-caption { gap: 9px; font-weight: 500; font-size: 14.5px; }
+.nx-editor .nx-row-body strong { font-size: 15.5px; font-weight: 700; }
+.nx-editor .nx-row-body > span { font-size: 12px; }
+.nx-editor .nx-build-table .nx-amount { font-size: 15px; }
+.nx-editor .nx-row-actions { gap: 2px; justify-content: flex-end; }
+.nx-editor .nx-row-actions .nx-btn-sm { min-width: 58px; justify-content: center; }
+.nx-editor .nx-icon-btn.nx-locked { color: var(--v2-blue); background: var(--v2-blue-soft); border-radius: 7px; }
+.nx-editor .nx-group-row th { background: #f6f8fc; }
+.nx-editor .nx-build-inspector { padding: 16px 18px; gap: 12px; }
+.nx-editor .nx-build-inspector .nx-inspector-scroll { display: grid; align-content: start; gap: 12px; padding: 0 2px 0 0; }
+.nx-editor .nx-build-inspector hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 0; }
+.nx-editor .nx-detail-money strong { font-size: clamp(24px, 2.3vw, 34px); }
+.nx-editor-sub { margin: -4px 0 0; color: var(--ink-2); font-size: 13px; }
+.nx-editor .nx-fold-body .nx-check-list li { padding: 8px 0; }
+.nx-editor .nx-power { margin-top: 0; }
+.nx-editor .nx-detail-actions { flex: none; margin-top: 0; }
+.nx-editor-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.nx-editor-links .nx-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; }
+.nx-editor .nx-editor-footer { background: #fff; border-color: var(--v2-card-line); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 14px; }
+.nx-editor .nx-footer-metrics strong { color: var(--ink); font-size: 18px; }
+.nx-editor .nx-footer-metrics .nx-pill { font-size: 12.5px; padding: 3px 10px; }
+.nx-editor .nx-footer-metrics > .nx-pill { border-left: 1px solid; padding-left: 10px; }
+.nx-editor .nx-footer-actions .nx-btn-lg { min-height: 38px; padding: 6px 16px; font-size: 14px; }
+@media (max-width: 1100px) {
+  .nx-editor .nx-editor-content { grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr); }
+  .nx-editor .nx-build-table { --slot-col: 64px; --price-col: 80px; --action-col: 112px; font-size: 13px; }
+  .nx-editor .nx-build-table thead th { padding-inline: 5px; font-size: 12.5px; }
+  .nx-editor .nx-build-table tbody th, .nx-editor .nx-build-table tbody td { padding-inline: 5px; }
+  .nx-editor .nx-slot-caption svg, .nx-editor .nx-row-product .nx-thumb { display: none; }
+  .nx-editor .nx-row-body strong { font-size: 14px; }
+  .nx-editor .nx-build-table .nx-amount { font-size: 13.5px; }
+  .nx-editor .nx-row-actions .nx-btn-sm { min-width: 0; padding-inline: 8px; }
+}

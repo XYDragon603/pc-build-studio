@@ -330,6 +330,8 @@ export default function NextApp() {
             onExport={exportList}
             onReoptimize={reoptimize}
             reoptimizing={reoptimizing}
+            backLabel={editorNav === 'home' ? (generation ? '返回三档方案' : '返回方案推荐') : '返回' + (NAV.find(n => n.key === editorNav)?.label ?? '')}
+            onBack={() => navigate(editorNav)}
             onUpgrade={() => {
               pcDispatch({ type: 'load', build: { ...build, id: 'upgrade-pc', serverId: undefined, version: undefined } });
               navigate('upgrade');
