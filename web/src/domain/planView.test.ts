@@ -22,12 +22,15 @@ describe('配件简称', () => {
 describe('兼容状态四种用语', () => {
   const ok = { id: 'socket', level: 'ok' as const, label: 'CPU 插槽', detail: '', status: 'PASS' as const };
   it('不兼容 > 关键待核实 > 需满足条件 > 一般待核实 > 已确认', () => {
-    expect(compatPill([ok])).toEqual({ state: 'ok', text: '兼容性已确认' });
+    expect(compatPill([ok])).toEqual({ state: 'ok', text: '兼容性已确认', routine: [] });
+    // 开 XMP 这类常规设置不算“需满足条件”，单独注明
+    expect(compatPill([ok, { id: 'memorySpeed', level: 'warn', label: '内存频率（需满足条件）', detail: '', status: 'CONDITIONAL' }]))
+      .toEqual({ state: 'ok', text: '兼容性已确认', routine: ['内存频率'] });
     expect(compatPill([ok, { id: 'bios', level: 'warn', label: 'BIOS（需满足条件）', detail: '', status: 'CONDITIONAL' }]).text).toBe('需满足条件 · BIOS');
     expect(compatPill([{ id: 'gpuLen', level: 'warn', label: '显卡长度待核实', detail: '', status: 'UNKNOWN', critical: true }, { id: 'bios', level: 'warn', label: 'BIOS（需满足条件）', detail: '', status: 'CONDITIONAL' }]))
-      .toEqual({ state: 'unknown', text: '待核实 · 显卡长度' });
+      .toMatchObject({ state: 'unknown', text: '待核实 · 显卡长度' });
     expect(compatPill([{ id: 'ram', level: 'error', label: '内存不兼容', detail: '', status: 'FAIL' }, { id: 'x', level: 'error', label: 'Y不兼容', detail: '', status: 'FAIL' }]))
-      .toEqual({ state: 'fail', text: '不兼容 · 内存等 2 项' });
+      .toMatchObject({ state: 'fail', text: '不兼容 · 内存等 2 项' });
   });
 });
 

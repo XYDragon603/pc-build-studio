@@ -80,11 +80,27 @@ export default function NextApp() {
     setView('editor');
   };
 
-  const choosePlan = (plan: PlanResult, request: PlanGeneration) => {
+  const choosePlan = (plan: PlanResult, request: PlanGeneration, slot: SlotId = 'gpu') => {
     setEditorNav('home');
     openBuild(planToBuild(plan, request.budgetCents, request.scenarios), null);
-    setPickerSlot('gpu');
+    setPickerSlot(slot);
     setToast(`已选 ${plan.label}，可以逐件替换或改成实付价`);
+  };
+
+  /** 方案详情页：直接把这一档存进“我的方案”，不影响正在编辑的配置 */
+  const savePlan = async (plan: PlanResult, request: PlanGeneration) => {
+    try {
+      const r = await api.createBuild(toApiInput(planToBuild(plan, request.budgetCents, request.scenarios)));
+      setToast(`已保存到“我的方案”：${r.name}`);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : '保存失败');
+    }
+  };
+
+  const exportPlan = (plan: PlanResult, request: PlanGeneration) => {
+    const b = planToBuild(plan, request.budgetCents, request.scenarios);
+    downloadText(`装机清单-${b.name || '未命名方案'}.md`, buildMarkdown(b, false));
+    setToast('清单已导出');
   };
 
   const pickItem = (slot: SlotId, item: CatalogItem, target = build) => {
@@ -271,6 +287,8 @@ export default function NextApp() {
             generation={generation}
             onPlans={setGeneration}
             onChoose={choosePlan}
+            onSavePlan={savePlan}
+            onExportPlan={exportPlan}
             draft={draft}
             onResume={resume}
           />

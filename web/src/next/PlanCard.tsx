@@ -1,29 +1,28 @@
-import { planPrices, reviewChecks } from '../domain/planPrices';
-import { AlertCircle, AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, Gauge, HelpCircle, Leaf, Rocket, Scale, SearchX, XCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, ChevronDown, ChevronRight, Copy, Gauge, HelpCircle, Leaf, Rocket, Scale, SearchX, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PlanResult, ScorePart } from '../api/client';
 import { API_TO_SLOT } from '../api/mapping';
 import { formatYuan } from '../domain/money';
-import { purposeOfScenarios, vramHint } from '../domain/purposes';
+import { purposeOfScenarios } from '../domain/purposes';
 import { compatPill, defaultTargetFps, fpsAgainstTarget, shortName } from '../domain/planView';
-import { buildChecks, compatSummary, gpuTier, planToBuild } from '../domain/plan';
-import { SLOTS, slotDef } from '../domain/slots';
+import { buildChecks, compatSummary, planToBuild } from '../domain/plan';
+import { slotDef } from '../domain/slots';
 import { SLOT_ICONS } from '../components/icons';
 import { Thumb } from './Thumb';
 
 const PLAN_ICONS = { save: Leaf, balanced: Scale, plus: Rocket };
 const CARD_SLOTS = ['cpu', 'gpu', 'ram', 'ssd', 'psu'] as const;
 /** V2 界面的档位名与一句话定位；接口里的 label（省钱版 / 推荐版 / 进阶版）仍用于导出和提示 */
-const V2_NAMES = { save: '省钱', balanced: '均衡', plus: '加强' } as const;
+export const V2_NAMES = { save: '省钱', balanced: '均衡', plus: '加强' } as const;
 const TAGLINES = { save: '约为预算的 80%，够用为主', balanced: '按输入预算，兼顾性能与品质', plus: '约为预算的 120%，追求更高性能' } as const;
-const PILL_ICONS = { ok: Check, cond: AlertCircle, unknown: HelpCircle, fail: XCircle } as const;
+export const PILL_ICONS = { ok: Check, cond: AlertCircle, unknown: HelpCircle, fail: XCircle } as const;
 
-const TIER_NAMES = { save: '省钱版', balanced: '推荐版', plus: '进阶版' } as const;
+export const TIER_NAMES = { save: '省钱版', balanced: '推荐版', plus: '进阶版' } as const;
 
 const SCORE_LABELS: Record<ScorePart, string> = { gpu: '显卡性能代理', cpu: 'CPU 性能代理', memory: '内存', storage: '硬盘', quality: '供电与散热依据', noise: '噪音实测依据', trust: '数据可信度', balance: 'CPU 与 GPU 匹配', upgrade: '升级潜力' };
 
 /** 综合评分（0–100）与分项：分项是同一目录里候选之间的相对值，不代表实际帧数 */
-function ScoreBlock({ score, office }: { score: NonNullable<PlanResult['score']>; office: boolean }) {
+export function ScoreBlock({ score, office }: { score: NonNullable<PlanResult['score']>; office: boolean }) {
   const [open, setOpen] = useState(false);
   const parts = (Object.keys(SCORE_LABELS) as ScorePart[]).filter(k => score.parts[k] != null && !(office && k === 'gpu'));
   return (
@@ -48,6 +47,8 @@ export interface PlanCardProps {
   budgetCents: number;
   scenarios: string[];
   onChoose: (plan: PlanResult) => void;
+  /** 打开方案详情页 */
+  onDetail: (plan: PlanResult) => void;
   layout?: 'card' | 'list';
   /** 用户填的目标帧率；没有时按细分任务取默认值 */
   targetFps?: number;
@@ -59,7 +60,7 @@ export function PlanCard(props: PlanCardProps) {
 }
 
 /** 本档目标预算与差额：“目标 ¥4,800（预算的 80%）· 比目标省 ¥132” */
-function BudgetLine({ plan, budgetCents, totalCents }: { plan: PlanResult; budgetCents: number; totalCents: number }) {
+export function BudgetLine({ plan, budgetCents, totalCents }: { plan: PlanResult; budgetCents: number; totalCents: number }) {
   const target = plan.targetCents;
   const delta = totalCents - target;
   const ratio = Math.round((target / budgetCents) * 100);
@@ -87,23 +88,16 @@ function InfeasibleCard({ plan, budgetCents, layout = 'card' }: PlanCardProps) {
   );
 }
 
-function FeasibleCard({ plan, budgetCents, scenarios, onChoose, layout = 'card', targetFps, task }: PlanCardProps) {
-  const [open, setOpen] = useState(false);
+function FeasibleCard({ plan, budgetCents, scenarios, onChoose, onDetail, layout = 'card', targetFps, task }: PlanCardProps) {
   const PlanIcon = PLAN_ICONS[plan.id];
   const bySlot = new Map(plan.picks.map(p => [API_TO_SLOT[p.slot], p]));
   const gpu = bySlot.get('gpu')?.item;
   const cpu = bySlot.get('cpu')?.item;
   const hero = plan.igpu ? cpu : gpu;
-  const reference = gpu?.performance?.referenceTest;
   const checks = useMemo(() => buildChecks(planToBuild(plan, budgetCents, scenarios)), [plan, budgetCents, scenarios]);
   const summary = compatSummary(checks);
   const pill = compatPill(checks);
   const PillIcon = PILL_ICONS[pill.state];
-  const notes = plan.notes.filter(n => !n.startsWith('价格为参考价估算'));
-  const prices = planPrices(plan);
-  const review = reviewChecks(plan.compatibility);
-  const urgent = review.filter(c => c.urgent);
-  const StatusIcon = summary.level === 'ok' ? CheckCircle2 : summary.level === 'warn' ? AlertTriangle : XCircle;
   const delta = budgetCents - plan.totalCents;
   const rows = (layout === 'list' ? CARD_SLOTS.slice(0, 2) : CARD_SLOTS).map(slotDef);
 
@@ -144,10 +138,13 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose, layout = 'card',
       <Performance plan={plan} scenarios={scenarios} targetFps={targetFps} task={task} />
 
       <div className="nx-plan-foot">
-        <p className={`nx-pill ${pill.state}`} title={summary.text}><PillIcon size={16} aria-hidden />{pill.text}</p>
+        <div className="nx-pill-row">
+          <p className={`nx-pill ${pill.state}`} title={summary.text}><PillIcon size={16} aria-hidden />{pill.text}</p>
+          {pill.routine.length > 0 && <span className="nx-routine" title="装机时顺手完成的常规设置，详情里有具体说明">装机时设置：{pill.routine.join('、')}</span>}
+        </div>
         <div className="nx-plan-actions">
-          <button type="button" className="nx-btn nx-btn-outline" aria-expanded={open} onClick={() => setOpen(v => !v)}>
-            {open ? '收起详情' : '展开详情'}<ChevronDown size={16} className={open ? 'rot' : ''} />
+          <button type="button" className="nx-btn nx-btn-outline" onClick={() => onDetail(plan)}>
+            查看详情<ChevronRight size={16} />
           </button>
           <button type="button" className={`nx-btn ${plan.id === 'balanced' ? 'nx-btn-primary' : 'nx-btn-outline-accent'}`} onClick={() => onChoose(plan)}>
             选择此方案<ArrowRight size={16} />
@@ -155,89 +152,12 @@ function FeasibleCard({ plan, budgetCents, scenarios, onChoose, layout = 'card',
         </div>
       </div>
 
-      {open && <div className="nx-plan-details">
-      <BudgetLine plan={plan} budgetCents={budgetCents} totalCents={plan.totalCents} />
-      {plan.costBreakdown && plan.costBreakdown.requiredAccessoriesCents > 0 && (
-        <p className="nx-plan-budget">含必需附件 {formatYuan(plan.costBreakdown.requiredAccessoriesCents)}（八件套 {formatYuan(plan.costBreakdown.coreCents)}）{plan.costBreakdown.accessoryPriceStatus !== 'known' ? ` · 附件为估算价，完整价 ${formatYuan(plan.costBreakdown.estimatedRangeCents[0])}–${formatYuan(plan.costBreakdown.estimatedRangeCents[1])}` : ''}</p>
-      )}
-      <p className={`nx-compat ${summary.level}`}><StatusIcon size={16} /> {plan.compatibility?.overall} · {summary.text}</p>
-      <p className="nx-muted nx-plan-gpu-tier">{scenarios.includes('ai') && !plan.igpu && gpu ? `显存 ${gpu.specs.capacityGB}GB${/RTX|GTX/i.test(String(gpu.specs.chipset)) ? ' · CUDA' : ''}${vramHint(Number(gpu.specs.capacityGB)) ? ' · ' + vramHint(Number(gpu.specs.capacityGB)) : ''}` : gpuTier(gpu?.performance?.gaming?.index, plan.igpu)}</p>
-      <ul className="nx-plan-allparts">
-        {SLOTS.map(({ id, label }) => <li key={id}><span>{label}</span><span>{id === 'gpu' && plan.igpu ? '使用 CPU 核显' : bySlot.get(id)?.item.name ?? (id === 'cooler' && plan.stockCooler ? 'CPU 原装散热器' : '暂无合适型号')}</span></li>)}
-      </ul>
-      {plan.picks.some(p => p.item.productStatus && p.item.productStatus !== 'new') && (
-        <p className="nx-compat error" role="note">
-          <AlertTriangle size={16} /> 含非全新 / 非原厂商品：{plan.picks.filter(p => p.item.productStatus && p.item.productStatus !== 'new')
-            .map(p => `${p.item.name}（${({ new: '全新', used: '二手', refurbished: '翻新', modified: '改装', engineering_sample: '工程样品', unknown: '状态未知' } as const)[p.item.productStatus!]}：${p.item.productStatusReason ?? ''}）`).join('；')}。无原厂保修，稳定性、功耗与规格需自行核实。
-        </p>
-      )}
-      {plan.recommendationStatus && <p className="nx-muted">{{ feasible: '已确认可行推荐', conditional: '需满足条件的推荐', verification_required: '数据不足，待核实方案', degraded: '未达到最低使用需求的降级方案', over_budget_alternative: '超预算替代方案', infeasible: '无可行推荐' }[plan.recommendationStatus]}</p>}
-      {review.length > 0 && <details className="nx-notes nx-review">
-        <summary>装机前核对 · {review.length} 项{urgent.length > 0 && <strong>优先核对 {urgent.map(c => c.label).join('、')}</strong>}</summary>
-        <ul>{review.map((c, i) => <li key={c.id + i}>
-          <b>{c.label} · {c.state}</b>
-          <div>{c.required_action || c.detail}</div>
-        </li>)}</ul>
-      </details>}
-      {prices.items.length > 0 && <details className="nx-plan-budget">
-        <summary style={{ cursor: 'pointer' }}>
-          {prices.paid > 0 && '历史实付 ' + prices.paid + ' 件 · '}已核实报价 {prices.verified}/{prices.items.length} 件
-          {prices.verified < prices.items.length && <span className="nx-stale"> · {prices.items.length - prices.verified} 件待核价</span>}
-          {prices.estimatedExtras.length > 0 && ' · 另含附件估算'}
-        </summary>
-        <p className="nx-muted">含已选外设，附件另计。已核实报价中有 {prices.inStock} 件录入时标为有货，购买前请复查价格与库存。</p>
-        <ul>{prices.items.map(i => <li key={i.id}>{i.name} · {i.label}{i.date && ' · ' + i.date}</li>)}
-          {prices.estimatedExtras.map(c => <li key={c.id}>{c.name} · 估算 {formatYuan(c.priceCents)}</li>)}
-        </ul>
-      </details>}
-      {reference && <details className="nx-muted">
-        <summary>同芯片参考频率测试 · {reference.boostMHz} MHz</summary>
-        <p>{reference.card} · {reference.driver}<br/>{reference.platform}</p>
-        <p>{Object.entries(reference.scores).map(([name,points]) => name + ' ' + points + ' 分').join(' / ')}</p>
-        <p>仅供同芯片对照，不代表所选非公版实测，不参与游戏帧率排序。
-          <a href={reference.sourceUrl} target="_blank" rel="noreferrer">查看 {reference.publishedAt} 原文</a></p>
-      </details>}
-      {plan.corePerformance?.benchmark && <p className="nx-muted"><a href={plan.corePerformance.benchmark.sourceUrl} target="_blank" rel="noreferrer">{plan.corePerformance.benchmark.title ?? plan.corePerformance.benchmark.game ?? plan.corePerformance.benchmark.id}</a> · {plan.corePerformance.benchmark.value} {plan.corePerformance.benchmark.unit === 'fps-average' ? '平均 FPS' : plan.corePerformance.benchmark.unit}
-        {plan.corePerformance.benchmark.p1Fps != null && ' · P1 低帧 ' + plan.corePerformance.benchmark.p1Fps + ' FPS'}</p>}
-      {plan.corePerformance?.proxy && plan.corePerformance.metric != null && <p className="nx-muted">{plan.corePerformance.proxy} {plan.corePerformance.metric} · 性能代理</p>}
-      {plan.assessment && <ul className="nx-plan-reasons">
-        <li>预算 {plan.assessment.budget === 'met' ? '满足' : '超出'} · 需求 {{ met: '满足', unmet: '未达到', unverified: '待核实' }[plan.assessment.requirements]}</li>
-        <li>安装 {plan.assessment.physical} · 安全 {plan.assessment.safety}{plan.assessment.needsConfirmation ? ' · 需核对' : ''}</li>
-        {plan.unmetRequirements?.length ? <li>未达到 {plan.unmetRequirements.join('、')}</li> : null}
-      </ul>}
-      {plan.budgetUse && <p className="nx-plan-budget nx-budget-use">本档只用了 {Math.round(plan.budgetUse.ratio * 100)}%（剩 {formatYuan(plan.budgetUse.unusedCents)}）：{plan.budgetUse.reason}。{plan.budgetUse.suggestion}</p>}
-      {plan.pairing && <PairingBlock pairing={plan.pairing} />}
-      {plan.upgrades?.length ? <details className="nx-notes"><summary>预算内升级选项</summary><ul>{plan.upgrades.map(option => (
-        <li key={option.picks.map(p => p.item.id).join('|')}>
-          {option.picks.find(p => p.slot === 'GPU')?.item.name ?? option.picks[0]?.item.name} · {formatYuan(option.totalCents)} · {option.compatibility?.overall}
-          <p>{option.reason}</p>
-          <button type="button" className="nx-link" onClick={() => onChoose({ ...option, budgetCents, lockedCents: 0, notes: [option.reason] })}>查看并编辑此配置</button>
-        </li>
-      ))}</ul></details> : null}
-      {plan.score && <ScoreBlock score={plan.score} office={scenarios.includes('office')} />}
-
-      {plan.peripherals && plan.peripherals.picks.length > 0 && (
-        <div className="nx-plan-peripherals" title={plan.peripherals.picks.map(p => `${p.item.name}：${p.reason}`).join('\n')}>
-          <span>外设 <strong>{formatYuan(plan.peripherals.totalCents)}</strong><small>已计入预计总价与预算</small></span>
-          <ul>
-            {plan.peripherals.picks.map(pick => {
-              const id = API_TO_SLOT[pick.slot];
-              const Icon = SLOT_ICONS[id];
-              return <li key={pick.slot}><Icon size={14} aria-hidden /><span className="nx-part-name">{pick.item.name}</span></li>;
-            })}
-          </ul>
-        </div>
-      )}
-
-      {notes.length > 0 && <ul className="nx-plan-reasons">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
-
-      </div>}
     </article>
   );
 }
 
 /** 性能区：有同条件帧率实测时显示预计平均帧率、1% Low 和目标达标情况；否则显示相对性能指数（不是帧率） */
-function Performance({ plan, scenarios, targetFps, task }: { plan: PlanResult; scenarios: string[]; targetFps?: number; task?: string }) {
+export function Performance({ plan, scenarios, targetFps, task }: { plan: PlanResult; scenarios: string[]; targetFps?: number; task?: string }) {
   const core = plan.corePerformance;
   const bench = core?.benchmark;
   const scene = purposeOfScenarios(scenarios)?.label ?? '';
@@ -274,7 +194,7 @@ const signed = (v: number | null) => (v == null ? '无法比较' : `${v > 0 ? '+
 const BALANCE_TEXT: Record<string, string> = { matched: '搭配均衡', 'cpu-limited': 'CPU 偏弱', 'cpu-surplus': 'CPU 偏强', unknown: '无法判断' };
 
 /** CPU 与显卡搭配：用途侧重、是否匹配、同预算换件收益、跑分依据（代理 / 缺失时明确标注） */
-function PairingBlock({ pairing }: { pairing: NonNullable<PlanResult['pairing']> }) {
+export function PairingBlock({ pairing }: { pairing: NonNullable<PlanResult['pairing']> }) {
   const { current, balance, alternatives, evidence, useCase } = pairing;
   return (
     <details className="nx-notes nx-pairing">

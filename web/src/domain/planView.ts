@@ -51,18 +51,25 @@ export type PillState = 'ok' | 'cond' | 'unknown' | 'fail';
 
 const bare = (label: string) => label.replace(/(待核实|不兼容|（需满足条件）)$/, '');
 
+/**
+ * 装机时顺手完成的常规设置（开 XMP / EXPO、开 ReBAR、PCIe 链路降速提示）：卡片上不单独算“需满足条件”，
+ * 在胶囊下方注明，详情里照常列出。BIOS 更新要下单前和商家确认，不算常规设置。
+ */
+export const ROUTINE_CHECKS = new Set(['memorySpeed', 'rebar', 'pcie', 'ssdPcie']);
+
 /** 兼容状态四种用语：✓ 已确认 · ! 需满足条件 · ? 待核实 · ✗ 不兼容 */
-export function compatPill(checks: Check[]): { state: PillState; text: string } {
+export function compatPill(checks: Check[]): { state: PillState; text: string; routine: string[] } {
   const pick = (list: Check[]) => bare(list[0].label) + (list.length > 1 ? `等 ${list.length} 项` : '');
+  const routine = checks.filter(c => c.status === 'CONDITIONAL' && ROUTINE_CHECKS.has(c.id)).map(c => bare(c.label));
   const fail = checks.filter(c => c.level === 'error');
-  if (fail.length) return { state: 'fail', text: `不兼容 · ${pick(fail)}` };
+  if (fail.length) return { state: 'fail', text: `不兼容 · ${pick(fail)}`, routine };
   const critical = checks.filter(c => (c.status === 'UNKNOWN' && c.critical) || (c.id === 'power' && c.level === 'warn'));
-  if (critical.length) return { state: 'unknown', text: `待核实 · ${pick(critical)}` };
-  const cond = checks.filter(c => c.status === 'CONDITIONAL');
-  if (cond.length) return { state: 'cond', text: `需满足条件 · ${pick(cond)}` };
+  if (critical.length) return { state: 'unknown', text: `待核实 · ${pick(critical)}`, routine };
+  const cond = checks.filter(c => c.status === 'CONDITIONAL' && !ROUTINE_CHECKS.has(c.id));
+  if (cond.length) return { state: 'cond', text: `需满足条件 · ${pick(cond)}`, routine };
   const unknown = checks.filter(c => c.status === 'UNKNOWN');
-  if (unknown.length) return { state: 'unknown', text: `待核实 · ${pick(unknown)}` };
-  return { state: 'ok', text: '兼容性已确认' };
+  if (unknown.length) return { state: 'unknown', text: `待核实 · ${pick(unknown)}`, routine };
+  return { state: 'ok', text: '兼容性已确认', routine };
 }
 
 /** 没有填目标帧率时的默认目标：电竞 / 高刷场景 144，其余 60 */

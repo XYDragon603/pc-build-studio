@@ -6,6 +6,8 @@ import { formatYuan } from '../domain/money';
 import { PURPOSES, purposeScenario, type Purpose } from '../domain/purposes';
 import type { Build } from '../domain/types';
 import { PlanCard } from './PlanCard';
+import { PlanDetail } from './PlanDetail';
+import type { SlotId } from '../domain/types';
 import { defaultTargetFps } from '../domain/planView';
 
 const MIN = 2000;
@@ -40,7 +42,9 @@ interface Props {
   onQuiet: (q: boolean) => void;
   generation: PlanGeneration | null;
   onPlans: (generation: PlanGeneration) => void;
-  onChoose: (plan: PlanResult, generation: PlanGeneration) => void;
+  onChoose: (plan: PlanResult, generation: PlanGeneration, slot?: SlotId) => void;
+  onSavePlan: (plan: PlanResult, generation: PlanGeneration) => Promise<void>;
+  onExportPlan: (plan: PlanResult, generation: PlanGeneration) => void;
   draft: Build | null;
   onResume: () => void;
 }
@@ -49,7 +53,8 @@ export function scenariosOf(purpose: Purpose, quiet: boolean): string[] {
   return [purposeScenario(purpose), ...(quiet ? ['quiet'] : [])];
 }
 
-export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet, generation, onPlans, onChoose, draft, onResume }: Props) {
+export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet, generation, onPlans, onChoose, onSavePlan, onExportPlan, draft, onResume }: Props) {
+  const [detailId, setDetailId] = useState<PlanResult['id'] | null>(null);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const [loading, setLoading] = useState(false);
@@ -124,6 +129,13 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
       if (pending.current === request) { pending.current = null; setLoading(false); }
     }
   };
+
+  const detailPlan = current && !loading && detailId ? current.plans.find(p => p.id === detailId && !p.infeasible) : undefined;
+  if (current && detailPlan) {
+    return <PlanDetail plan={detailPlan} budgetCents={current.budgetCents} scenarios={current.scenarios} priceMode={current.priceMode ?? 'estimate'}
+      targetFps={current.workload?.targetFps} task={current.workload?.task} onBack={() => setDetailId(null)}
+      onEdit={(plan, slot) => onChoose(plan, current, slot)} onSave={plan => onSavePlan(plan, current)} onExport={plan => onExportPlan(plan, current)} />;
+  }
 
   const budgetNow = textBudget(text);
   const usedAllowed = priceMode !== 'estimate';
@@ -252,7 +264,8 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
             </div>
             <div className={layout === 'list' ? 'nx-plan-list' : `nx-plan-grid n${current.plans.length}`}>
               {current.plans.map(p => <PlanCard key={p.id} plan={p} layout={layout} budgetCents={current.budgetCents} scenarios={current.scenarios}
-                targetFps={current.workload?.targetFps} task={current.workload?.task} onChoose={selected => onChoose(selected, current)} />)}
+                targetFps={current.workload?.targetFps} task={current.workload?.task} onChoose={selected => onChoose(selected, current)}
+                onDetail={selected => { setDetailId(selected.id); document.querySelector('.nx-main')?.scrollTo?.(0, 0); }} />)}
             </div>
           </>
         ) : (
