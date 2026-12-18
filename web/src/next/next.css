@@ -437,3 +437,135 @@
 .nx-upgrade-scroll .nx-selected { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 650; }
 .nx-upgrade-scroll small { margin-left: 6px; }
 .nx-upgrade-part { border-bottom: 1px solid var(--line); padding: 9px 0; }
+
+/* ===== V2 界面（2026-12-18，依据本地设计稿 design/ui-v2）：深色侧栏、首页表单、三档方案卡片与列表 ===== */
+.nx-app { --v2-navy: #0e1f3d; --v2-blue: #0b6cf0; --v2-blue-soft: #e8f1ff; --v2-card-line: #dde6f2; --nav-width: clamp(176px, 14vw, 216px); }
+.nx-nav { background: var(--v2-navy); border-right: 0; color: #fff; }
+.nx-brand { color: #fff; }
+.nx-brand small { color: #9fb2d3; }
+.nx-brand-icon { filter: none; }
+.nx-nav nav button { color: #dfe8f7; font-weight: 600; }
+.nx-nav nav button:hover { background: #ffffff14; color: #fff; }
+.nx-nav nav button.on { color: #fff; background: var(--v2-blue); border-color: var(--v2-blue); }
+.nx-main { background: #eef3fa; }
+.nx-page-head h1 { color: var(--ink); }
+.nx-head-action { margin-left: auto; }
+
+.nx-ask2 { display: grid; gap: 0; padding: 14px 18px; flex: none; background: #fff; border-color: var(--v2-card-line); border-radius: 14px; box-shadow: var(--shadow); }
+.nx-ask-row { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; }
+.nx-field { display: grid; gap: 5px; font-size: 13px; font-weight: 650; color: var(--ink); min-width: 0; }
+.nx-field > span:first-child { display: flex; align-items: center; gap: 7px; }
+.nx-field > span:first-child svg { color: var(--ink-2); }
+.nx-field select, .nx-field input:not([type=checkbox]), .nx-ask2 .nx-money { height: 38px; min-width: 0; width: clamp(130px, 13vw, 200px); padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
+.nx-ask2 .nx-money { display: flex; align-items: center; gap: 4px; }
+.nx-ask2 .nx-money input { border: 0; outline: 0; width: 100%; height: 100%; padding: 0; font: inherit; background: transparent; }
+.nx-ask-row > .nx-field + .nx-field { padding-left: 18px; border-left: 1px solid var(--line); }
+.nx-adv-toggle { height: 38px; padding-inline: 12px; color: var(--ink); background: transparent; border: 1px solid transparent; }
+.nx-adv-toggle:hover, .nx-adv-toggle.on { background: var(--v2-blue-soft); color: var(--v2-blue); }
+.nx-ask2 .nx-ask-actions { margin-left: auto; }
+.nx-btn-lg { min-height: 44px; padding-inline: 30px; font-size: 16px; border-radius: 9px; }
+.nx-btn-primary { background: var(--v2-blue); border-color: var(--v2-blue); }
+.nx-btn-outline-accent { border-color: var(--v2-blue); color: var(--v2-blue); background: #fff; }
+.nx-btn-outline-accent:hover { background: var(--v2-blue-soft); }
+
+.nx-advanced { display: grid; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nx-adv-main { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px; }
+.nx-adv-main > * + * { padding-left: 22px; border-left: 1px solid var(--line); }
+.nx-adv-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.nx-segment { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: #fff; }
+.nx-segment button { min-height: 36px; padding: 0 16px; border: 0; background: transparent; font-weight: 600; color: var(--ink); }
+.nx-segment button + button { border-left: 1px solid var(--line-strong); }
+.nx-segment button.on { background: var(--v2-blue); color: #fff; }
+.nx-switch-field { justify-items: start; }
+.nx-switch { appearance: none; width: 44px; height: 24px; margin: 0; border-radius: 12px; background: #c9d3e1; position: relative; cursor: pointer; transition: background .15s; }
+.nx-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: left .15s; }
+.nx-switch:checked { background: var(--v2-blue); }
+.nx-switch:checked::after { left: 23px; }
+.nx-switch:disabled { opacity: .5; cursor: not-allowed; }
+.nx-limit-chip { margin: 0 0 0 auto; padding: 10px 16px !important; border: 0 !important; border-radius: 10px; background: var(--v2-blue-soft); color: var(--v2-blue); font-weight: 650; }
+.nx-limit-chip strong { font-size: 18px; }
+.nx-adv-more { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.nx-adv-more .nx-field select, .nx-adv-more .nx-field input:not([type=checkbox]) { width: clamp(120px, 11vw, 180px); font-size: 14px; height: 34px; }
+.nx-adv-more .nx-toggle { height: 34px; }
+
+.nx-plans-head { gap: 8px 16px; }
+.nx-plan-grid { align-items: start; }
+.nx-plans-head h2 { font-size: clamp(22px, 2vw, 28px); }
+.nx-view-toggle { display: inline-flex; margin-left: auto; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: #fff; }
+.nx-view-toggle button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 16px; border: 0; background: transparent; font-weight: 600; color: var(--ink); }
+.nx-view-toggle button.on { background: var(--v2-blue-soft); color: var(--v2-blue); box-shadow: inset 0 0 0 1.5px var(--v2-blue); border-radius: 10px; }
+
+.nx-plan { gap: 12px; padding: 18px 18px 16px; background: #fff; border-color: var(--v2-card-line); border-radius: 14px; box-shadow: var(--shadow); }
+.nx-plan.featured { border: 2px solid var(--v2-blue); background: #fff; box-shadow: 0 4px 18px #0b6cf01f; }
+.nx-plan-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nx-plan-title h3 { display: flex; align-items: center; gap: 9px; font-size: 21px; line-height: 1.2; }
+.nx-plan-title h3 svg { color: var(--ink); }
+.nx-badge { margin-left: auto; padding: 3px 10px; border-radius: 7px; background: var(--v2-blue); color: #fff; font-size: 14px; font-weight: 700; }
+.nx-plan-pricebox { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.nx-plan-total { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
+.nx-plan-total strong { font-size: clamp(24px, 2.4vw, 34px); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+.nx-save, .nx-over-soft { padding-left: 12px; border-left: 1px solid var(--line-strong); font-size: 14px; font-weight: 700; }
+.nx-save { color: #17803d; }
+.nx-over-soft { color: #b86400; }
+.nx-plan-tagline { margin: 2px 0 0; font-size: 14px; }
+.nx-plan-parts li { grid-template-columns: 20px 68px minmax(0, 1fr); padding: 9px 0; font-size: 15px; }
+.nx-plan-parts .nx-slot { font-weight: 500; color: var(--ink-2); }
+.nx-plan-parts .nx-part-name { font-weight: 700; }
+.nx-perf { display: grid; gap: 4px; }
+.nx-perf p { margin: 0; }
+.nx-perf-label { font-size: 14px; color: var(--ink-2); }
+.nx-perf-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.nx-perf-value strong { font-size: clamp(22px, 2.2vw, 30px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.nx-perf-value span { padding-left: 14px; border-left: 1px solid var(--line-strong); color: var(--ink-2); font-size: 14px; }
+.nx-perf-value b { color: var(--ink); }
+.nx-perf-bar { height: 12px; border-radius: 6px; background: #e3e9f2; overflow: hidden; margin-top: 4px; }
+.nx-perf-bar i { display: block; height: 100%; border-radius: 6px; background: var(--v2-blue); }
+.nx-perf-bar i.short { background: #e08a12; }
+.nx-perf-target { font-size: 13px; color: var(--ink-2); }
+.nx-perf-target.met { color: #17803d; }
+.nx-perf-target.short { color: #b86400; }
+.nx-plan-foot { display: grid; gap: 12px; margin-top: auto; }
+.nx-pill { display: inline-flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; margin: 0; padding: 6px 14px; border-radius: 999px; border: 1px solid; font-size: 14px; font-weight: 700; }
+.nx-pill svg { flex: none; }
+.nx-pill.ok { color: #17803d; background: #e8f6ec; border-color: #bfe3c9; }
+.nx-pill.cond { color: #0a58c2; background: #e8f1ff; border-color: #bcd5fa; }
+.nx-pill.unknown { color: #9a5b00; background: #fff4de; border-color: #f2d3a2; }
+.nx-pill.fail { color: var(--danger); background: var(--danger-bg); border-color: #f0bdb7; }
+.nx-plan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nx-plan-actions .nx-btn { min-height: 44px; }
+.nx-plan-details { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.nx-plan-allparts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.nx-plan-allparts li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px; }
+.nx-plan-allparts li span:first-child { color: var(--ink-2); }
+.nx-plan-gpu-tier { margin: 0; }
+
+/* 列表视图：一行一档 */
+.nx-plan-list { display: grid; gap: 14px; }
+.nx-plan-list .nx-plan { display: grid; grid-template-columns: minmax(220px, 1.2fr) minmax(220px, 1.1fr) minmax(220px, 1.3fr) minmax(170px, auto); align-items: center; gap: 12px 22px; }
+.nx-plan-list .nx-plan > .nx-plan-parts, .nx-plan-list .nx-plan > .nx-perf { padding-left: 22px; border-left: 1px solid var(--line); }
+.nx-plan-list .nx-plan-foot { margin: 0; justify-items: stretch; }
+.nx-plan-list .nx-plan-actions { grid-template-columns: 1fr; }
+.nx-plan-list .nx-plan-actions .nx-btn-primary, .nx-plan-list .nx-plan-actions .nx-btn-outline-accent { display: none; }
+.nx-plan-list .nx-plan-details { grid-column: 1 / -1; }
+.nx-plan-list .nx-plan-infeasible { display: flex; }
+.nx-plan-list .nx-plan-total strong { font-size: 28px; }
+@media (max-width: 1100px) {
+  .nx-app { --nav-width: 68px; }
+  .nx-brand-text, .nx-nav nav button span { display: none; }
+  .nx-brand { justify-content: center; margin-bottom: 24px; }
+  .nx-nav nav button { justify-content: center; padding-inline: 0; }
+  .nx-plan-list .nx-plan { grid-template-columns: minmax(200px, 1fr) minmax(200px, 1.2fr); }
+  .nx-plan-list .nx-plan > .nx-plan-parts, .nx-plan-list .nx-plan > .nx-perf { border-left: 0; padding-left: 0; }
+  .nx-limit-chip { margin-left: 0; }
+  .nx-plan-pricebox .nx-thumb { display: none; }
+}
+@media (max-width: 900px) {
+  .nx-plan-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .nx-ask-row > .nx-field + .nx-field { padding-left: 0; border-left: 0; }
+  .nx-adv-main > * + * { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 630px) {
+  .nx-nav nav button span { display: inline; }
+  .nx-plan-list .nx-plan { grid-template-columns: minmax(0, 1fr); }
+  .nx-plan-list .nx-plan > .nx-perf { border-left: 0; padding-left: 0; }
+}

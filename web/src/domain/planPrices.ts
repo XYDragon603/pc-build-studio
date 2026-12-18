@@ -34,7 +34,7 @@ export function reviewChecks(compatibility: PlanResult['compatibility']) {
     .map(c => ({
       ...c,
       urgent: c.status === 'FAIL' || (c.blocking ?? (c.status === 'UNKNOWN' && c.critical)),
-      state: c.status === 'FAIL' ? '冲突' : c.status === 'UNKNOWN' ? '待核实' : '有条件通过',
+      state: c.status === 'FAIL' ? '不兼容' : c.status === 'UNKNOWN' ? '待核实' : '需满足条件',
     }))
     .sort((a, b) => Number(b.urgent) - Number(a.urgent) || Number(a.status === 'CONDITIONAL') - Number(b.status === 'CONDITIONAL'));
 }

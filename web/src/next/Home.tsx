@@ -1,11 +1,12 @@
 import { FrameSamples, OnlineGameComparison, OnlineGameSamples } from './OnlineGameSamples';
-import { FileClock, Gamepad2, Loader2, MonitorPlay, Recycle, ShieldAlert, ShieldCheck, Sparkles, Tags, VolumeX, Wallet } from 'lucide-react';
+import { ChevronDown, Database, FileClock, Gamepad2, LayoutGrid, List, Loader2, Monitor, Settings, ShieldAlert, SlidersHorizontal, Sparkles, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, type PlanResult, type PriceMode, type RecommendationStrategy } from '../api/client';
 import { formatYuan } from '../domain/money';
 import { PURPOSES, purposeScenario, type Purpose } from '../domain/purposes';
 import type { Build } from '../domain/types';
 import { PlanCard } from './PlanCard';
+import { defaultTargetFps } from '../domain/planView';
 
 const MIN = 2000;
 const MAX = 30000;
@@ -19,6 +20,8 @@ export interface PlanGeneration {
   peripherals?: boolean;
   /** 严格预算：每档不得超过本档目标预算，放不下就说明无解 */
   strict?: boolean;
+  /** 每档允许超出本档目标的比例；null 不限，0 即严格预算 */
+  maxOverPercent?: number | null;
   /** 价格模式：参考估算 / 优先我的价格；是否接受二手、翻新、拆机价 */
   priceMode?: PriceMode;
   allowUsed?: boolean;
@@ -53,7 +56,10 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState(String(budgetYuan));
   const [withPeripherals, setWithPeripherals] = useState(generation?.peripherals ?? false);
-  const [strict, setStrict] = useState(generation?.strict ?? false);
+  const [overPercent, setOverPercent] = useState<number | null>(generation?.maxOverPercent ?? (generation?.strict ? 0 : null));
+  const [advanced, setAdvanced] = useState(false);
+  const [layout, setLayout] = useState<'card' | 'list'>(() => (localStorage.getItem('nx-plan-layout') === 'list' ? 'list' : 'card'));
+  useEffect(() => { localStorage.setItem('nx-plan-layout', layout); }, [layout]);
   const [priceMode, setPriceMode] = useState<PriceMode>(generation?.priceMode ?? 'estimate');
   const [allowUsed, setAllowUsed] = useState(generation?.allowUsed ?? false);
   const [strategy, setStrategy] = useState<RecommendationStrategy>(generation?.strategy ?? 'balanced');
@@ -94,7 +100,7 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
 
   const scenarios = scenariosOf(purpose, quiet);
   const current = generation?.budgetCents === textBudget(text) * 100 && generation.scenarios.join(',') === scenarios.join(',')
-    && !!generation.peripherals === withPeripherals && !!generation.strict === strict
+    && !!generation.peripherals === withPeripherals && (generation.maxOverPercent ?? (generation.strict ? 0 : null)) === overPercent
     && (generation.priceMode ?? 'estimate') === priceMode && !!generation.allowUsed === (priceMode !== 'estimate' && allowUsed)
     && (generation.strategy ?? 'balanced') === strategy && !!generation.allowModified === allowModified && (!generation.workload || JSON.stringify(generation.workload) === JSON.stringify(workload)) ? generation : null;
   const fullPlans = current?.plans.filter(p => !p.infeasible && p.picks.length + Number(p.igpu) + Number(p.stockCooler) === 8) ?? [];
@@ -109,9 +115,9 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
     setError(null);
     try {
       const used = priceMode !== 'estimate' && allowUsed;
-      const plans = await api.plans({ budgetCents, scenarios, peripherals: withPeripherals ? ['MONITOR', 'KEYBOARD', 'MOUSE'] : [], maxOverPercent: strict ? 0 : null, priceMode, allowUsed: used, allowModified, strategy, workload }, request.signal);
+      const plans = await api.plans({ budgetCents, scenarios, peripherals: withPeripherals ? ['MONITOR', 'KEYBOARD', 'MOUSE'] : [], maxOverPercent: overPercent, priceMode, allowUsed: used, allowModified, strategy, workload }, request.signal);
       if (request.signal.aborted) return;
-      onPlans({ budgetCents, scenarios, peripherals: withPeripherals, strict, priceMode, allowUsed: used, allowModified, plans, strategy, workload });
+      onPlans({ budgetCents, scenarios, peripherals: withPeripherals, strict: overPercent === 0, maxOverPercent: overPercent, priceMode, allowUsed: used, allowModified, plans, strategy, workload });
     } catch (e) {
       if (!request.signal.aborted) setError(e instanceof Error ? e.message : '生成方案失败');
     } finally {
@@ -119,102 +125,116 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
     }
   };
 
+  const budgetNow = textBudget(text);
+  const usedAllowed = priceMode !== 'estimate';
   return (
     <div className="nx-page nx-home">
       <header className="nx-page-head">
         <h1>方案推荐</h1>
-        <p className="nx-muted">按预算、使用场景和偏好生成装机方案</p>
+        {draft && <button type="button" className="nx-btn nx-btn-outline nx-head-action" onClick={onResume} title={draft.name}><FileClock size={17} /> 继续草稿</button>}
       </header>
-      <form className="nx-panel nx-ask" onSubmit={e => { e.preventDefault(); void generate(); }}>
-        <div className="nx-ask-field">
-          <Wallet size={22} aria-hidden />
-          <label htmlFor="nx-budget">
-            <span>整机预算</span>
+      <form className="nx-panel nx-ask2" onSubmit={e => { e.preventDefault(); void generate(); }}>
+        <div className="nx-ask-row">
+          <label className="nx-field" htmlFor="nx-budget">
+            <span><Database size={17} aria-hidden />预算</span>
             <span className="nx-money">¥ <input id="nx-budget" inputMode="numeric" value={text} onChange={e => setText(e.target.value.replace(/[^\d]/g, ''))} onBlur={e => commitText(e.target.value)} /></span>
           </label>
-        </div>
-        <div className="nx-ask-field">
-          <Gamepad2 size={22} aria-hidden />
-          <label htmlFor="nx-purpose">
-            <span>使用场景</span>
+          <label className="nx-field" htmlFor="nx-purpose">
+            <span><Gamepad2 size={17} aria-hidden />使用场景</span>
             <select id="nx-purpose" value={purpose} title={PURPOSES.find(p => p.id === purpose)?.hint} onChange={e => { onPurpose(e.target.value as Purpose); setTask(''); setBenchmarkId(''); setFps(''); }}>
               {PURPOSES.map(p => <option key={p.id} value={p.id} title={p.hint}>{p.label}</option>)}
             </select>
           </label>
-        </div>
-        <div className="nx-ask-field"><label>细分任务<select value={selectedTask} onChange={e => { setTask(e.target.value); setBenchmarkId(''); setFps(''); }}>{tasks[purpose].map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label></div>
-        {purpose === '1080p' && <>
-          <div className="nx-ask-field"><label>具体游戏<input value={selectedBenchmark?.game ?? game} readOnly={Boolean(selectedBenchmark?.game)} onChange={e => setGame(e.target.value)} maxLength={100} placeholder="例如 CS2" /></label></div>
-          <div className="nx-ask-field"><label>画质<select value={selectedBenchmark?.quality ?? quality} disabled={Boolean(selectedBenchmark?.quality)} onChange={e => setQuality(e.target.value)}>{Array.from(new Set(['低', '中等', '高', '最高', ...(selectedBenchmark?.quality ? [selectedBenchmark.quality] : [])])).map(v => <option key={v}>{v}</option>)}</select></label></div>
-        </>}
-        <div className="nx-ask-field"><label>推荐策略<select value={strategy} onChange={e => setStrategy(e.target.value as RecommendationStrategy)}><option value="value">性价比优先</option><option value="balanced">均衡推荐</option><option value="performance">预算内性能优先</option></select></label></div>
-        {matchingBenchmarks.length > 0 && <div className="nx-ask-field"><label>对照实测<select value={selectedBenchmark?.id ?? ''} onChange={e => { setBenchmarkId(e.target.value); setFps(''); }}>
-          <option value="">通用性能参考</option>
-          {matchingBenchmarks.map(b => <option key={b.id} value={b.id}>{b.title ?? b.game ?? b.id}</option>)}
-        </select></label></div>}
-        {!!selectedBenchmark?.frameSamples?.length && <FrameSamples rows={selectedBenchmark.frameSamples}
-          conditions={selectedBenchmark.conditions} sourceUrl={selectedBenchmark.sourceUrl} />}
-        {showFps && <div className="nx-ask-field"><label>目标帧率<input type="number" min={1} max={1000} value={fps} onChange={e => setFps(e.target.value)} placeholder="例如 144" /></label></div>}
-        {purpose === 'ai' && <>
-          <div className="nx-ask-field"><label>模型<input value={selectedBenchmark?.model ?? model} readOnly={Boolean(selectedBenchmark?.model)} maxLength={100} onChange={e => setModel(e.target.value)} /></label></div>
-          <div className="nx-ask-field"><label>最低显存 GB<input type="number" min={1} max={512} value={minVram} onChange={e => setMinVram(e.target.value)} /></label></div>
-        </>}
-        <div className="nx-ask-field"><label>最低内存<select value={minRam} onChange={e => setMinRam(e.target.value)}>
-          <option value="">按用途默认</option>{[16, 24, 32, 48, 64, 96, 128].map(gb => <option key={gb} value={gb}>{gb}GB</option>)}
-        </select></label></div>
-        <div className="nx-ask-field" title="默认按用途：办公 / 1080p 512GB，2K / 4K / 剪辑 / AI 1TB；预算够时会考虑更大容量。容量不足的方案会明确标出。"><label>最低硬盘<select value={minSsd} onChange={e => setMinSsd(e.target.value)}>
-          <option value="">按用途默认</option>{[['512', '512GB'], ['1000', '1TB'], ['2000', '2TB'], ['4000', '4TB']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select></label></div>
-        {purpose === 'creator' && <div className="nx-ask-field"><label>素材规格<select value={material} onChange={e => setMaterial(e.target.value)}>{['1080p', '4K', '8K'].map(v => <option key={v}>{v}</option>)}</select></label></div>}
-        <label className="nx-toggle nx-quiet">
-          <VolumeX size={18} aria-hidden /> 安静优先
-          <input type="checkbox" role="switch" checked={quiet} onChange={e => onQuiet(e.target.checked)} />
-        </label>
-        <label className="nx-toggle nx-quiet" title="显示器、键盘、鼠标计入整机总预算">
-          <MonitorPlay size={18} aria-hidden /> 顺带配外设
-          <input type="checkbox" role="switch" checked={withPeripherals} onChange={e => setWithPeripherals(e.target.checked)} />
-        </label>
-        <label className="nx-toggle nx-quiet" title="每一档都不超过本档目标预算；放不下时说明原因和最低可行预算，而不是给一个超支的方案">
-          <ShieldCheck size={18} aria-hidden /> 严格预算
-          <input type="checkbox" role="switch" checked={strict} onChange={e => setStrict(e.target.checked)} />
-        </label>
-        <div className="nx-ask-field nx-ask-price">
-          <Tags size={22} aria-hidden />
-          <label htmlFor="nx-price-mode" title="参考估算：用中关村参考价和估算价（非实时）。优先我的价格：配件有你在“价格管理”里录入的价格时用你的，没有的仍用参考估算。">
-            <span>价格模式</span>
-            <select id="nx-price-mode" value={priceMode} onChange={e => setPriceMode(e.target.value as PriceMode)}>
-              <option value="estimate">参考估算</option>
-              <option value="manual">优先我的价格</option>
-              <option value="paid">近30天订单实付优先</option>
+          <label className="nx-field" htmlFor="nx-peripherals" title="显示器、键盘、鼠标计入整机总预算">
+            <span><Monitor size={17} aria-hidden />外设</span>
+            <select id="nx-peripherals" value={withPeripherals ? 'all' : 'none'} onChange={e => setWithPeripherals(e.target.value === 'all')}>
+              <option value="none">不含外设</option>
+              <option value="all">含显示器、键盘、鼠标</option>
             </select>
           </label>
-        </div>
-        {priceMode === 'paid' && <p className="nx-muted">按最近 30 天内最新成交单价估算，缺少成交记录时用目录价。历史实付不保证现价。</p>}
-        {priceMode !== 'estimate' && (
-          <label className="nx-toggle nx-quiet" title="把你录入的二手、翻新、拆机价也纳入；默认只用全新和库存新品">
-            <Recycle size={18} aria-hidden /> 接受二手价
-            <input type="checkbox" role="switch" checked={allowUsed} onChange={e => setAllowUsed(e.target.checked)} />
-          </label>
-        )}
-        <label className="nx-toggle nx-quiet" title="允许非原厂改装（如 4090 48GB 涡轮）和工程样品参与推荐。这类商品没有原厂保修，稳定性、功耗与规格需要自行核实。默认关闭。">
-          <ShieldAlert size={18} aria-hidden /> 允许改装商品
-          <input type="checkbox" role="switch" checked={allowModified} onChange={e => setAllowModified(e.target.checked)} />
-        </label>
-        <div className="nx-ask-hints" aria-live="polite">
-          <p><strong>{STRATEGY_HINTS[strategy][0]}</strong>：{STRATEGY_HINTS[strategy][1]}</p>
-          {TASK_HINTS[selectedTask] && <p><strong>{tasks[purpose].find(([id]) => id === selectedTask)?.[1]}</strong>：{TASK_HINTS[selectedTask]}</p>}
-          {matchingBenchmarks.length > 0 && <p><strong>对照实测</strong>：{selectedBenchmark ? `按“${selectedBenchmark.title ?? selectedBenchmark.game ?? selectedBenchmark.id}”的同条件实测比较显卡，没有这项实测的显卡不参与比较。` : '“通用性能参考”用综合性能指数比较；选一项实测后改按该测试的实测成绩比较（只收录了少数游戏和软件）。'}</p>}
-          {(purpose === '1080p' || purpose === 'game') && <OnlineGameComparison />}
-          {purpose === 'game' && <OnlineGameSamples />}
-          <details className="nx-ask-help"><summary>这些选项是什么意思？</summary><dl>{OPTION_HELP.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details>
-        </div>
-        <div className="nx-ask-actions">
-          {draft && <button type="button" className="nx-btn nx-btn-outline" onClick={onResume} title={draft.name}><FileClock size={17} /> 继续草稿</button>}
-          {loading && <button type="button" className="nx-btn nx-btn-outline" onClick={() => pending.current?.abort()}>取消生成</button>}
-          <button type="submit" className="nx-btn nx-btn-primary" disabled={loading}>
-            {loading ? <Loader2 className="spin" /> : <Sparkles />} 生成方案
+          <button type="button" className={`nx-btn nx-adv-toggle${advanced ? ' on' : ''}`} aria-expanded={advanced} aria-controls="nx-advanced" onClick={() => setAdvanced(v => !v)}>
+            <SlidersHorizontal size={18} aria-hidden />高级选项<ChevronDown size={16} className={advanced ? 'rot' : ''} />
           </button>
+          <div className="nx-ask-actions">
+            {loading && <button type="button" className="nx-btn nx-btn-outline" onClick={() => pending.current?.abort()}>取消</button>}
+            <button type="submit" className="nx-btn nx-btn-primary nx-btn-lg" disabled={loading}>
+              {loading ? <Loader2 className="spin" /> : null}生成方案
+            </button>
+          </div>
         </div>
+
+        {advanced && <div id="nx-advanced" className="nx-advanced">
+          <div className="nx-adv-main">
+            <span className="nx-adv-title"><Settings size={20} aria-hidden />高级选项</span>
+            <div className="nx-field" role="group" aria-labelledby="nx-strategy-label">
+              <span id="nx-strategy-label">推荐策略</span>
+              <div className="nx-segment">
+                {([['balanced', '均衡优先'], ['performance', '性能优先'], ['value', '省钱优先']] as const).map(([id, label]) =>
+                  <button type="button" key={id} className={strategy === id ? 'on' : ''} aria-pressed={strategy === id} onClick={() => setStrategy(id)}>{label}</button>)}
+              </div>
+            </div>
+            <label className="nx-field" title="每一档最多超出本档目标的比例。“不超预算”时放不下就说明最低可行预算，而不是给一个超支方案">
+              <span>允许超预算</span>
+              <select value={overPercent ?? ''} onChange={e => setOverPercent(e.target.value === '' ? null : Number(e.target.value))}>
+                <option value="">不限</option>
+                <option value="0">不超预算</option>
+                {[5, 10, 20].map(v => <option key={v} value={v}>{v}%</option>)}
+              </select>
+            </label>
+            <label className="nx-field nx-switch-field" title={usedAllowed ? '把你录入的二手、翻新、拆机价也纳入；默认只用全新和库存新品' : '二手价来自你录入的价格：先把价格模式改为“优先我的价格”或“订单实付优先”'}>
+              <span>允许二手配件</span>
+              <input type="checkbox" role="switch" className="nx-switch" disabled={!usedAllowed} checked={usedAllowed && allowUsed} onChange={e => setAllowUsed(e.target.checked)} />
+            </label>
+            <p className="nx-limit-chip" title="均衡档的上限；省钱档、加强档按各自目标（预算的 80% / 120%）计算">
+              {overPercent === null ? '不限上限' : <>均衡档最多 <strong>{formatYuan(Math.floor(budgetNow * 100 * (1 + overPercent / 100)))}</strong></>}
+            </p>
+          </div>
+
+          <div className="nx-adv-more">
+            <label className="nx-field">细分任务<select value={selectedTask} onChange={e => { setTask(e.target.value); setBenchmarkId(''); setFps(''); }}>{tasks[purpose].map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+            {matchingBenchmarks.length > 0 && <label className="nx-field">对照实测<select value={selectedBenchmark?.id ?? ''} onChange={e => { setBenchmarkId(e.target.value); setFps(''); }}>
+              <option value="">通用性能参考</option>
+              {matchingBenchmarks.map(b => <option key={b.id} value={b.id}>{b.title ?? b.game ?? b.id}</option>)}
+            </select></label>}
+            {purpose === '1080p' && <>
+              <label className="nx-field">具体游戏<input value={selectedBenchmark?.game ?? game} readOnly={Boolean(selectedBenchmark?.game)} onChange={e => setGame(e.target.value)} maxLength={100} placeholder="例如 CS2" /></label>
+              <label className="nx-field">画质<select value={selectedBenchmark?.quality ?? quality} disabled={Boolean(selectedBenchmark?.quality)} onChange={e => setQuality(e.target.value)}>{Array.from(new Set(['低', '中等', '高', '最高', ...(selectedBenchmark?.quality ? [selectedBenchmark.quality] : [])])).map(v => <option key={v}>{v}</option>)}</select></label>
+            </>}
+            {showFps && <label className="nx-field">目标帧率<input type="number" min={1} max={1000} value={fps} onChange={e => setFps(e.target.value)} placeholder={`默认 ${defaultTargetFps(selectedTask)}`} /></label>}
+            {purpose === 'ai' && <>
+              <label className="nx-field">模型<input value={selectedBenchmark?.model ?? model} readOnly={Boolean(selectedBenchmark?.model)} maxLength={100} onChange={e => setModel(e.target.value)} /></label>
+              <label className="nx-field">最低显存 GB<input type="number" min={1} max={512} value={minVram} onChange={e => setMinVram(e.target.value)} /></label>
+            </>}
+            {purpose === 'creator' && <label className="nx-field">素材规格<select value={material} onChange={e => setMaterial(e.target.value)}>{['1080p', '4K', '8K'].map(v => <option key={v}>{v}</option>)}</select></label>}
+            <label className="nx-field">最低内存<select value={minRam} onChange={e => setMinRam(e.target.value)}>
+              <option value="">按用途默认</option>{[16, 24, 32, 48, 64, 96, 128].map(gb => <option key={gb} value={gb}>{gb}GB</option>)}
+            </select></label>
+            <label className="nx-field" title="默认按用途：办公 / 1080p 512GB，2K / 4K / 剪辑 / AI 1TB；预算够时会考虑更大容量。容量不足的方案会明确标出。">最低硬盘<select value={minSsd} onChange={e => setMinSsd(e.target.value)}>
+              <option value="">按用途默认</option>{[['512', '512GB'], ['1000', '1TB'], ['2000', '2TB'], ['4000', '4TB']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select></label>
+            <label className="nx-field" htmlFor="nx-price-mode" title="参考估算：用中关村参考价和估算价（非实时）。优先我的价格：配件有你在“价格与规格”里录入的价格时用你的，没有的仍用参考估算。">价格模式
+              <select id="nx-price-mode" value={priceMode} onChange={e => setPriceMode(e.target.value as PriceMode)}>
+                <option value="estimate">目录参考价</option>
+                <option value="manual">优先我的价格</option>
+                <option value="paid">近 30 天订单实付优先</option>
+              </select>
+            </label>
+            <label className="nx-toggle"><VolumeX size={17} aria-hidden /> 安静优先<input type="checkbox" role="switch" checked={quiet} onChange={e => onQuiet(e.target.checked)} /></label>
+            <label className="nx-toggle" title="允许非原厂改装（如 4090 48GB 涡轮）和工程样品参与推荐。这类商品没有原厂保修，稳定性、功耗与规格需要自行核实。默认关闭。">
+              <ShieldAlert size={17} aria-hidden /> 允许改装商品<input type="checkbox" role="switch" checked={allowModified} onChange={e => setAllowModified(e.target.checked)} />
+            </label>
+          </div>
+          {!!selectedBenchmark?.frameSamples?.length && <FrameSamples rows={selectedBenchmark.frameSamples} conditions={selectedBenchmark.conditions} sourceUrl={selectedBenchmark.sourceUrl} />}
+          {priceMode === 'paid' && <p className="nx-muted">按最近 30 天内最新成交单价估算，缺少成交记录时用目录参考价。历史实付不保证现价。</p>}
+          <div className="nx-ask-hints" aria-live="polite">
+            <p><strong>{STRATEGY_HINTS[strategy][0]}</strong>：{STRATEGY_HINTS[strategy][1]}</p>
+            {TASK_HINTS[selectedTask] && <p><strong>{tasks[purpose].find(([id]) => id === selectedTask)?.[1]}</strong>：{TASK_HINTS[selectedTask]}</p>}
+            {matchingBenchmarks.length > 0 && <p><strong>对照实测</strong>：{selectedBenchmark ? `按“${selectedBenchmark.title ?? selectedBenchmark.game ?? selectedBenchmark.id}”的同条件实测比较显卡，没有这项实测的显卡不参与比较；方案卡片显示预计帧率。` : '“通用性能参考”用综合性能指数比较；选一项实测后改按该测试的实测成绩比较（只收录了少数游戏和软件），方案卡片才会显示预计帧率。'}</p>}
+            {(purpose === '1080p' || purpose === 'game') && <OnlineGameComparison />}
+            {purpose === 'game' && <OnlineGameSamples />}
+            <details className="nx-ask-help"><summary>这些选项是什么意思？</summary><dl>{OPTION_HELP.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details>
+          </div>
+        </div>}
       </form>
       {error && <p className="nx-error" role="alert">{error}</p>}
 
@@ -222,23 +242,32 @@ export function Home({ budgetYuan, purpose, quiet, onBudget, onPurpose, onQuiet,
         {current && !loading ? (
           <>
             <div className="nx-plans-head">
-              <h2>方案对比</h2>
+              <h2>三档方案</h2>
+              <span className="nx-muted">{PRICE_LABELS[current.priceMode ?? 'estimate']}</span>
               {lowest !== null && lowest > current.budgetCents && <p className="nx-warning" role="status">本次最低的完整方案约 {formatYuan(lowest)}，超预算 {formatYuan(lowest - current.budgetCents)}。</p>}
+              <div className="nx-view-toggle" role="group" aria-label="显示方式">
+                <button type="button" className={layout === 'card' ? 'on' : ''} aria-pressed={layout === 'card'} onClick={() => setLayout('card')}><LayoutGrid size={17} aria-hidden />卡片</button>
+                <button type="button" className={layout === 'list' ? 'on' : ''} aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List size={17} aria-hidden />列表</button>
+              </div>
             </div>
-            <div className={`nx-plan-grid n${current.plans.length}`}>
-              {current.plans.map(p => <PlanCard key={p.id} plan={p} budgetCents={current.budgetCents} scenarios={current.scenarios} onChoose={selected => onChoose(selected, current)} />)}
+            <div className={layout === 'list' ? 'nx-plan-list' : `nx-plan-grid n${current.plans.length}`}>
+              {current.plans.map(p => <PlanCard key={p.id} plan={p} layout={layout} budgetCents={current.budgetCents} scenarios={current.scenarios}
+                targetFps={current.workload?.targetFps} task={current.workload?.task} onChoose={selected => onChoose(selected, current)} />)}
             </div>
           </>
         ) : (
           <div className="nx-plans-empty">
             {loading ? <Loader2 className="spin" size={36} /> : <Sparkles size={36} />}
-            <strong>{loading ? '正在挑配件…' : generation ? '预算、用途或选项已变更，请重新出方案' : '填好预算和用途，点“出方案”'}</strong>
+            <strong>{loading ? '正在挑配件…' : generation ? '预算、用途或选项已变更，请重新生成方案' : '填好预算和使用场景，点“生成方案”'}</strong>
           </div>
         )}
       </section>
     </div>
   );
 }
+
+/** 方案区标题旁的价格口径 */
+const PRICE_LABELS: Record<PriceMode, string> = { estimate: '目录参考价（非实时）', manual: '优先你录入的价格，其余为目录参考价', paid: '优先近 30 天订单实付价，其余为目录参考价' };
 
 /** 推荐策略：[名称, 说明]。三种策略在同一档预算内排序方式不同，档位（省钱 / 推荐 / 进阶）决定目标金额 */
 const STRATEGY_HINTS: Record<RecommendationStrategy, [string, string]> = {
@@ -281,8 +310,9 @@ const OPTION_HELP: [string, string][] = [
   ['最低内存 / 最低硬盘', '容量下限。达不到时方案会写明缺口；“按用途默认”时用各用途的建议值。'],
   ['安静优先', '更看重噪音，散热器和电源要求更高，总价可能上升。'],
   ['顺带配外设', '把显示器、键盘、鼠标也算进预算。'],
-  ['严格预算', '每一档都不超过本档目标；放不下时说明最低可行预算，而不是给出超支方案。'],
-  ['价格模式', '参考估算：中关村参考价和估算价（非实时）。优先我的价格：用你在“价格管理”录入的价格。近 30 天订单实付优先：用导入的订单成交价。'],
+  ['允许超预算', '每一档最多超出本档目标的比例。“不超预算”时每档都不超过本档目标，放不下时说明最低可行预算，而不是给出超支方案。'],
+  ['价格模式', '目录参考价：中关村参考价和估算价（非实时）。优先我的价格：用你在“价格与规格”录入的价格（可含公开促销价）。近 30 天订单实付优先：用导入的订单成交价。'],
+  ['允许二手配件', '只在使用你录入的价格时有效：把你录入的二手、翻新、拆机价也纳入。'],
   ['允许改装商品', '让非原厂改装卡、工程样品参与推荐；没有原厂保修，默认关闭。'],
   ['为什么会剩钱', '性价比和均衡策略不会为了花完预算而加钱；更强的组合若需要核实安全项（多为目录缺资料）或收益很小就不选。想用满预算请选“预算内性能优先”。'],
 ];

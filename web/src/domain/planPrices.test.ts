@@ -25,6 +25,6 @@ test('优先展示关键未知项，普通待核实排在条件项前，已通�
     { ...check, status: 'PASS' }, { ...check, status: 'CONDITIONAL' },
     { ...check, status: 'UNKNOWN' }, { ...check, status: 'UNKNOWN', critical: true },
   ] });
-  expect(rows.map(r => [r.state, r.urgent])).toEqual([['待核实', true], ['待核实', false], ['有条件通过', false]]);
+  expect(rows.map(r => [r.state, r.urgent])).toEqual([['待核实', true], ['待核实', false], ['需满足条件', false]]);
   expect(reviewChecks(undefined)).toEqual([]);
 });

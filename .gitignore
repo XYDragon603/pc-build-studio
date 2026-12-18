@@ -27,3 +27,6 @@ reports/v[0-9][0-9][0-9]-*/
 release-review/
 reports/smoke-*.json
 reports/batch-*/
+
+# 本地界面设计稿（体积大，不入库）
+design/ui-v2/

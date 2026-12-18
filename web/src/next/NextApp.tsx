@@ -1,4 +1,4 @@
-import { Folder, LayoutGrid, Layers, PencilLine, Tags } from 'lucide-react';
+import { Boxes, Cpu, Folder, JapaneseYen, TrendingUp } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { api, ApiError, type CatalogItem, type PlanResult } from '../api/client';
 import { fromApi, sameContent, SLOT_TO_API, toApiInput } from '../api/mapping';
@@ -35,16 +35,19 @@ const integratedGpuCandidate: Candidate = {
 };
 
 type View = 'home' | 'editor' | 'plans' | 'catalog' | 'prices';
-const NAV = [
-  { view: 'home', icon: Layers, label: '方案推荐' },
-  { view: 'editor', icon: PencilLine, label: '配置编辑' },
-  { view: 'plans', icon: Folder, label: '我的方案' },
-  { view: 'catalog', icon: LayoutGrid, label: '配件库' },
-  { view: 'prices', icon: Tags, label: '价格与规格' },
-] as const;
+type NavKey = Exclude<View, 'editor'> | 'upgrade';
+// V2 导航：配置编辑从“选择此方案”“继续编辑”进入；旧机升级暂时进入配置页填写原机配置（独立页面在后续一步）
+const NAV: readonly { key: NavKey; icon: typeof Boxes; label: string }[] = [
+  { key: 'home', icon: Boxes, label: '方案推荐' },
+  { key: 'upgrade', icon: TrendingUp, label: '旧机升级' },
+  { key: 'catalog', icon: Cpu, label: '配件库' },
+  { key: 'plans', icon: Folder, label: '我的方案' },
+  { key: 'prices', icon: JapaneseYen, label: '价格与规格' },
+];
 
 export default function NextApp() {
   const [view, setView] = useState<View>('home');
+  const [editorNav, setEditorNav] = useState<NavKey>('home');
   const [budgetYuan, setBudgetYuan] = useState(6000);
   const [purpose, setPurpose] = useState<Purpose>('game');
   const [quiet, setQuiet] = useState(false);
@@ -78,6 +81,7 @@ export default function NextApp() {
   };
 
   const choosePlan = (plan: PlanResult, request: PlanGeneration) => {
+    setEditorNav('home');
     openBuild(planToBuild(plan, request.budgetCents, request.scenarios), null);
     setPickerSlot('gpu');
     setToast(`已选 ${plan.label}，可以逐件替换或改成实付价`);
@@ -175,6 +179,7 @@ export default function NextApp() {
 
   const loadPlan = async (id: string) => {
     try {
+      setEditorNav('plans');
       const b = fromApi(await api.getBuild(id));
       openBuild(b, b);
       setToast(`已打开：${b.name}`);
@@ -221,6 +226,13 @@ export default function NextApp() {
     }
   };
 
+  const goNav = (key: NavKey) => {
+    if (key !== 'upgrade') { navigate(key); return; }
+    setEditorNav('upgrade');
+    navigate('editor');
+    setToast('在配置清单里填好原机配置，再点“老电脑升级”');
+  };
+
   const navigate = (to: View) => {
     if (to === 'editor' && !editorOpened.current && draft) {
       openBuild(draft, null);
@@ -232,17 +244,18 @@ export default function NextApp() {
     setView(to);
   };
 
-  const resume = () => { if (draft) openBuild(draft, null); };
+  const resume = () => { if (draft) { setEditorNav('home'); openBuild(draft, null); } };
   const catalogBuild = !editorOpened.current && draft ? draft : build;
 
   return (
     <div className="nx-app">
       <aside className="nx-nav">
-        <div className="nx-brand"><img className="nx-brand-icon" src="/icon.svg" alt="" width={44} height={44} /><span><strong>装机工作台</strong><small>PC Build Studio</small></span></div>
+        <div className="nx-brand"><img className="nx-brand-icon" src="/icon.svg" alt="" width={44} height={44} /><span className="nx-brand-text"><strong>装机工作台</strong><small>PC Build Studio</small></span></div>
         <nav aria-label="工作台导航">
-          {NAV.map(({ view: to, icon: Icon, label }) => (
-            <button type="button" key={to} className={to === view ? 'on' : ''} aria-current={to === view ? 'page' : undefined} onClick={() => navigate(to)}><Icon size={20} aria-hidden />{label}</button>
-          ))}
+          {NAV.map(({ key, icon: Icon, label }) => {
+            const on = key === (view === 'editor' ? editorNav : view);
+            return <button type="button" key={key} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} title={label} onClick={() => goNav(key)}><Icon size={20} aria-hidden /><span>{label}</span></button>;
+          })}
         </nav>
       </aside>
 
@@ -301,6 +314,7 @@ export default function NextApp() {
           <div className="nx-page nx-catalog">
             <header className="nx-page-head"><h1>配件库</h1><p className="nx-muted">筛选型号、比较规格和估算价</p></header>
             <PartPicker key={catalogSlot} slot={catalogSlot} build={catalogBuild} onCategory={setCatalogSlot} onPick={item => {
+              setEditorNav('catalog');
               if (catalogBuild !== build) openBuild(catalogBuild, null);
               editorOpened.current = true;
               pickItem(catalogSlot, item, catalogBuild);
